@@ -18,6 +18,7 @@ export function BusinessesPage({ tab = "active" }: { tab?: string }) {
   const businesses = useMemo(() => data.ideas.filter(i => isVenture(i) || i.ventureTrack === "Venture Studio"), [data.ideas]);
   // Early Venture Studio (Discover/Validate) stays under Business and Brand Ideas until it is clearly building.
   const active = useMemo(() => businesses.filter(i => {
+    if (i.active) return true;
     if (ACTIVE.test(i.status) || ["Build", "Launch", "Scale"].includes(i.stage)) return true;
     if (i.ventureTrack === "Venture Studio" && !["Discover", "Validate"].includes(i.stage)) return true;
     return false;

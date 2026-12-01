@@ -3,8 +3,9 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
   Archive, BarChart3, BriefcaseBusiness, FlaskConical, Gauge, Lightbulb, Loader2, PieChart, Plus,
-  Moon, RefreshCw, Search, Shapes, Sun,
+  Moon, RefreshCw, Search, Shapes, Sun, Megaphone, Telescope, LineChart, PanelLeftClose, PanelLeftOpen,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,6 +20,9 @@ export const NAV = [
   { path: "overview", label: "Overview", icon: Gauge },
   { path: "opportunities", label: "Opportunities", icon: Shapes },
   { path: "businesses", label: "Businesses", icon: BriefcaseBusiness },
+  { path: "marketing", label: "Marketing", icon: Megaphone, sub: true },
+  { path: "market-research", label: "Market Research", icon: Telescope, sub: true },
+  { path: "forecasts", label: "Forecasts", icon: LineChart, sub: true },
   { path: "ideas", label: "Ideas & Inventions", icon: Lightbulb },
   { path: "investing", label: "Investing & Assets", icon: PieChart },
   { path: "experiments", label: "Research & Experiments", icon: FlaskConical },
@@ -35,14 +39,26 @@ export const HEALTH_LABEL: Record<SyncHealth, string> = {
 };
 
 export function useSyncHealth(): SyncHealth {
-  const { state, syncing } = useLab();
+  const { state, syncing, saving } = useLab();
+  if (saving && state?.sync.health !== "needs_authorization") return "syncing";
   if (syncing && state?.sync.configured && state.sync.health !== "needs_authorization") return "syncing";
   return state?.sync.health ?? "syncing";
 }
 
+const SIDEBAR_KEY = "lab:sidebar-open";
+
 export function Shell({ children }: { children: ReactNode }) {
+  // Collapsed or open is remembered per browser.
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    try { if (localStorage.getItem(SIDEBAR_KEY) === "0") setOpen(false); } catch { /* storage blocked */ }
+  }, []);
+  const change = (next: boolean) => {
+    setOpen(next);
+    try { localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); } catch { /* storage blocked */ }
+  };
   return (
-    <SidebarProvider>
+    <SidebarProvider open={open} onOpenChange={change}>
       <LabSidebar />
       <SidebarInset className="min-w-0 bg-background">
         <Header />
@@ -54,7 +70,8 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function LabSidebar() {
   const { route, section, go, state } = useLab();
-  const { setOpenMobile, isMobile } = useSidebar();
+  const { setOpenMobile, isMobile, state: sidebarState, toggleSidebar } = useSidebar();
+  const collapsed = sidebarState === "collapsed" && !isMobile;
   // Keep the originating section highlighted while an idea workspace is open.
   const legacy: Record<string, string> = { "short-term": "opportunities", "long-term": "opportunities", passive: "opportunities", ventures: "businesses", discovery: "experiments" };
   const current = route.page === "idea" || route.page === "investment" ? section : route.page;
@@ -66,11 +83,11 @@ function LabSidebar() {
   };
 
   return (
-    <Sidebar collapsible="offcanvas" className="border-r-0">
-      <SidebarHeader className="px-5 pb-4 pt-6">
+    <Sidebar collapsible="icon" className="border-r-0">
+      <SidebarHeader className={cn("pb-4 pt-6", collapsed ? "px-2" : "px-5")}>
         <button type="button" onClick={() => navigate("overview")} className="brand">
           <span className="brand-mark" aria-hidden>IV</span>
-          <span className="text-left">
+          <span className={cn("text-left", collapsed && "hidden")}>
             <span className="brand-name">Income &amp; Venture</span>
             <span className="brand-sub">Lab</span>
           </span>
@@ -80,9 +97,9 @@ function LabSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {NAV.map(({ path, label, icon: Icon }) => (
-                <SidebarMenuItem key={path}>
-                  <SidebarMenuButton isActive={active === path} onClick={() => navigate(path)} className="nav-button">
+              {NAV.map(({ path, label, icon: Icon, ...rest }) => (
+                <SidebarMenuItem key={path} className={"sub" in rest && !collapsed ? "nav-sub" : undefined}>
+                  <SidebarMenuButton isActive={active === path} onClick={() => navigate(path)} className="nav-button" tooltip={label}>
                     <Icon className="size-4" />
                     <span>{label}</span>
                   </SidebarMenuButton>
@@ -92,9 +109,15 @@ function LabSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="gap-2 p-4">
-        <SyncCard onNavigate={navigate} />
-        {Boolean(state?.ideas.some(i => i.deletedAt)) && (
+      <SidebarFooter className={cn("gap-2", collapsed ? "p-2" : "p-4")}>
+        {!collapsed && <SyncCard onNavigate={navigate} />}
+        {!isMobile && (
+          <button type="button" className="sidebar-link collapse-toggle" onClick={toggleSidebar}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <><PanelLeftClose className="size-3.5" /> Collapse sidebar</>}
+          </button>
+        )}
+        {!collapsed && Boolean(state?.ideas.some(i => i.deletedAt)) && (
           <button type="button" className="sidebar-link" onClick={() => navigate("archive")}>
             <Archive className="size-3.5" /> Archived Ideas
           </button>
@@ -148,7 +171,7 @@ function Header() {
 
   return (
     <header className="lab-header">
-      <SidebarTrigger className="md:hidden" />
+      <SidebarTrigger />
       <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
         <Search className="size-4 shrink-0" />
         <span className="truncate">Search ideas, research, competitors…</span>

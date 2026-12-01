@@ -1,82 +1,61 @@
 "use client";
 
 import { useMemo } from "react";
-import { ArrowUpRight, BriefcaseBusiness, FlaskConical, History, Lightbulb, PieChart, Shapes } from "lucide-react";
+import { ArrowUpRight, Check, FlaskConical, HelpCircle, History, ListChecks } from "lucide-react";
 import {
-  isIncomePipelineIdea, isVenture, money, relativeTime, shortDate, shortScore, type Idea,
+  relativeTime, shortDate, type Idea,
 } from "@/lib/domain";
 import { HEALTH_LABEL, SyncDot, useSyncHealth } from "../shell";
 import { useLab } from "../store";
 import { PageHeader, StatusPill } from "../ui";
 
-const RESEARCHING = /research|testing/i;
 const ADVANCED = new Set(["Build", "Launch", "Scale"]);
 
 export function OverviewPage() {
-  const { data, state, go } = useLab();
+  const { data, state, go, update } = useLab();
   const health = useSyncHealth();
   const ideas = data.ideas;
 
-  const areas = useMemo(() => {
-    const sum = (list: Idea[]) => list.reduce((acc, i) => {
-      const a = data.actuals.get(i.id);
-      return { revenue: acc.revenue + (a?.revenue ?? 0), net: acc.net + (a?.net ?? 0) };
-    }, { revenue: 0, net: 0 });
-    const running = (list: Idea[]) => list.filter(i => (data.actuals.get(i.id)?.running ?? 0) > 0).length;
-    // "Under research" means there is actual research work on the idea, not just a default stage.
-    const researched = (i: Idea) => data.researchByIdea.has(i.id) || data.competitorsByIdea.has(i.id)
-      || data.assumptionsByIdea.has(i.id) || RESEARCHING.test(i.status) || i.stage === "Validate";
-    // Examples favor what is in motion: running tests, then shortlisted ideas, then score.
-    const rank = (i: Idea) => ((data.actuals.get(i.id)?.running ?? 0) > 0 ? 1000 : 0) + (i.status === "Shortlist" ? 500 : 0)
-      + (shortScore(i) ?? i.sheetFitScore ?? 0);
-    const top = (list: Idea[]) => [...list].sort((a, b) => rank(b) - rank(a)).slice(0, 2).map(i => i.title);
+  // Open tasks across every idea and investment, oldest first.
+  const tasks = useMemo(() => {
+    const rows: Array<{ kind: "ideas" | "investments"; itemId: string; itemTitle: string; taskId: string; text: string; createdAt: string; tasks: NonNullable<Idea["tasks"]> }> = [];
+    for (const i of ideas) for (const t of i.tasks ?? []) if (!t.done) rows.push({ kind: "ideas", itemId: i.id, itemTitle: i.title, taskId: t.id, text: t.text, createdAt: t.createdAt, tasks: i.tasks ?? [] });
+    for (const o of state?.investments ?? []) if (!o.deletedAt) for (const t of o.tasks ?? []) if (!t.done) rows.push({ kind: "investments", itemId: o.id, itemTitle: o.name, taskId: t.id, text: t.text, createdAt: t.createdAt, tasks: o.tasks ?? [] });
+    return rows.sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+  }, [ideas, state?.investments]);
 
-    const pipeline = ideas.filter(isIncomePipelineIdea);
-    const ventures = ideas.filter(isVenture);
-    const activeBusinesses = ventures.filter(i => i.ventureTrack === "Venture Studio" || ADVANCED.has(i.stage) || /validated|building|earning/i.test(i.status));
-    const savedIdeas = ideas.filter(i => i.ventureTrack === "Idea Vault");
-    const totals = sum(pipeline);
-    const investments = state?.investments ?? [];
+  // Questions worth answering next: untested assumptions, gaps on active work, decisions coming due.
+  const questions = useMemo(() => {
+    const out: Array<{ key: string; text: string; idea?: Idea; go: string; tone: string }> = [];
+    const important = ideas.filter(i => i.active || ADVANCED.has(i.stage) || /building|shortlist|testing/i.test(i.status));
+    for (const e of (state?.experiments ?? []).filter(x => x.decisionDate && /running|planned/i.test(x.status))
+      .sort((x, y) => String(x.decisionDate).localeCompare(String(y.decisionDate))).slice(0, 3)) {
+      out.push({ key: `e${e.id}`, text: `Decide on “${e.name || e.ideaLabel}” by ${shortDate(e.decisionDate)}`, idea: e.ideaId ? data.ideaById.get(e.ideaId) : undefined, go: e.ideaId ? `idea/${e.ideaId}/experiments` : "experiments", tone: "due" });
+    }
+    const asked = new Set<string>();
+    for (const i of important) {
+      const ask = (key: string, text: string) => { if (!asked.has(i.id)) { asked.add(i.id); out.push({ key, text, idea: i, go: `idea/${i.id}`, tone: "gap" }); } };
+      if (!(i.tasks ?? []).some(t => !t.done)) ask(`n${i.id}`, "What is the next step?");
+      if (i.startupLow === null && i.startupHigh === null) ask(`s${i.id}`, "What will it cost to start?");
+      if (i.monthlyLow === null && i.monthlyHigh === null) ask(`m${i.id}`, "What could it earn a month?");
+    }
+    // Then one untested assumption per important idea.
+    const importantIds = new Set(important.map(i => i.id));
+    const assumed = new Set<string>();
+    for (const a of (state?.assumptions ?? []).filter(x => /unknown|researching/i.test(x.status) && importantIds.has(x.ideaId))) {
+      if (assumed.has(a.ideaId)) continue;
+      assumed.add(a.ideaId);
+      const idea = data.ideaById.get(a.ideaId);
+      const text = a.assumption.trim().replace(/[.?!]+$/, "");
+      out.push({ key: `a${a.id}`, text: `Still unproven: ${text.charAt(0).toLowerCase()}${text.slice(1)}`, idea, go: `idea/${a.ideaId}/research`, tone: "assume" });
+    }
+    return out.slice(0, 12);
+  }, [ideas, state?.experiments, state?.assumptions, data.ideaById]);
 
-    return [
-      {
-        path: "opportunities", title: "Opportunities", icon: Shapes, tone: "coral", cta: "See the Whole Picture",
-        count: pipeline.length,
-        lines: [
-          `${running(pipeline)} being tested`,
-          totals.revenue || totals.net ? `${money(totals.revenue)} revenue · ${money(totals.net)} net` : "Near-term, long-term & passive-ish income",
-        ],
-        examples: top(pipeline.filter(i => i.status !== "Avoid for now")),
-      },
-      {
-        path: "businesses", title: "Businesses", icon: BriefcaseBusiness, tone: "blue", cta: "Open Business Workspaces",
-        count: activeBusinesses.length,
-        lines: [
-          `${ventures.filter(researched).length} under active research`,
-          `${activeBusinesses.length} active or building`,
-        ],
-        examples: top(activeBusinesses),
-      },
-      {
-        path: "ideas", title: "Ideas & Inventions", icon: Lightbulb, tone: "gold", cta: "Explore the Idea Space",
-        count: savedIdeas.length,
-        lines: [
-          `${savedIdeas.filter(researched).length} being explored`,
-          "No pressure to force an income route",
-        ],
-        examples: top(savedIdeas),
-      },
-      {
-        path: "investing", title: "Investing & Assets", icon: PieChart, tone: "violet", cta: "Open Investing Lab",
-        count: investments.length,
-        lines: [
-          `${investments.filter(i => /own|paper trial/i.test(i.status)).length} owned or in trial`,
-          "Market facts stay externally authoritative",
-        ],
-        examples: investments.slice(0, 2).map(i => i.name),
-      },
-    ];
-  }, [ideas, data, state?.investments]);
+  const completeTask = (row: (typeof tasks)[number]) => {
+    const at = new Date().toISOString();
+    void update(row.kind, row.itemId, { tasks: row.tasks.map(t => (t.id === row.taskId ? { ...t, done: true, doneAt: at } : t)) });
+  };
 
   const recent = useMemo(() => [...ideas].sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1)).slice(0, 6), [ideas]);
   const activity = (state?.history ?? []).filter(h => h.entityType !== "system").slice(0, 5);
@@ -99,20 +78,40 @@ export function OverviewPage() {
         }
       />
 
-      <section className="area-grid" aria-label="Income areas">
-        {areas.map(a => (
-          <button key={a.path} type="button" onClick={() => go(a.path)} className={`area-card tone-${a.tone}`}>
-            <div className="flex items-start justify-between">
-              <span className="area-icon"><a.icon /></span>
-              <ArrowUpRight className="size-5 text-foreground/35" />
-            </div>
-            <h2 className="area-title">{a.title}</h2>
-            <p className="area-count"><strong>{a.count}</strong> opportunities</p>
-            <ul className="area-lines">{a.lines.map(l => <li key={l}>{l}</li>)}</ul>
-            {a.examples.length > 0 && <p className="area-examples">{a.examples.join(" · ")}</p>}
-            <span className="area-cta">{a.cta} <ArrowUpRight className="size-4" /></span>
-          </button>
-        ))}
+      <section className="now-board" aria-label="What needs you">
+        <div className="now-col">
+          <p className="eyebrow flex items-center gap-2"><ListChecks className="size-3.5" /> Tasks</p>
+          <h2 className="section-title">To do</h2>
+          {tasks.length === 0 ? <p className="now-empty">No open tasks. Add one from any idea's workspace.</p> : (
+            <ul className="now-list">
+              {tasks.slice(0, 12).map(t => (
+                <li key={t.taskId}>
+                  <button type="button" className="now-check" aria-label={`Mark “${t.text}” done`} onClick={() => completeTask(t)}><Check className="size-3" /></button>
+                  <button type="button" className="now-text" onClick={() => go(t.kind === "ideas" ? `idea/${t.itemId}` : `investment/${t.itemId}`)}>
+                    <span>{t.text}</span><small>{t.itemTitle}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tasks.length > 12 && <p className="now-more">+{tasks.length - 12} more in their workspaces</p>}
+        </div>
+        <div className="now-col">
+          <p className="eyebrow flex items-center gap-2"><HelpCircle className="size-3.5" /> Open questions</p>
+          <h2 className="section-title">Worth answering</h2>
+          {questions.length === 0 ? <p className="now-empty">Nothing open. Mark an idea Active to get its questions here.</p> : (
+            <ul className="now-list">
+              {questions.map(q => (
+                <li key={q.key} className={`q-${q.tone}`}>
+                  <span className="now-dot" aria-hidden />
+                  <button type="button" className="now-text" onClick={() => go(q.go)}>
+                    <span>{q.text}</span>{q.idea && <small>{q.idea.title}</small>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <section className="overview-lower">
@@ -158,7 +157,6 @@ export function OverviewPage() {
             <span className="eyebrow text-white/55">Experiment Pulse</span>
             <FlaskConical className="size-5 text-[#f6bd60]" />
           </div>
-          <p className="focus-number">{running.length} running<br />{planned.length} planned</p>
           {nextDecision ? (
             <div className="mt-7 border-t border-white/12 pt-5">
               <p className="text-xs uppercase tracking-[.14em] text-white/50">Next Decision · {shortDate(nextDecision.decisionDate)}</p>

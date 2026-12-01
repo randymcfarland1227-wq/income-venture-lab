@@ -31,6 +31,8 @@ type LabContextValue = {
   /** Leave an idea workspace for the section the user came from (or `fallback`). */
   back: (fallback: string) => void;
   syncing: boolean;
+  /** Saves still on their way to the server. */
+  saving: boolean;
   syncNow: (action?: SyncAction, tabs?: TabKey[]) => Promise<void>;
   save: (m: Mutation) => Promise<{ id?: string } | null>;
   create: (collection: Collection, data: Record<string, unknown>) => Promise<string | null>;
@@ -63,6 +65,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const lastSync = useRef(0);
   // Bumped by every edit; a sync that started before an edit must not overwrite it.
   const editSeq = useRef(0);
+  const pendingSaves = useRef(0);
 
   const lastOutside = useRef<string | null>(null);
   const [section, setSection] = useState("overview");
@@ -107,7 +110,8 @@ export function LabProvider({ children }: { children: ReactNode }) {
       setSyncing(true);
       try {
         const data = await runtimeApi.sync<{ state: AppState; result?: { ok: boolean; error?: string; fromSheet: number; toSheet: number }; setupLog?: string[] }>(action, tabs);
-        if (editSeq.current === startedAt) setState(data.state);
+        if ((data as { timing?: unknown }).timing) console.debug("[ivl] sync", (data as { timing?: unknown }).timing);
+        if (editSeq.current === startedAt && pendingSaves.current === 0) setState(data.state);
         else void load();
         if (action === "setup" && data.setupLog) toast.success("Sheet setup finished", { description: data.setupLog.slice(0, 3).join(" · ") });
         if (action === "acceptMissing") toast.success("Removed rows confirmed");
@@ -124,24 +128,56 @@ export function LabProvider({ children }: { children: ReactNode }) {
     return run;
   }, [load]);
 
+  // Each save already writes its own Sheet rows, so the full reconcile can wait a while.
   const scheduleSync = useCallback(() => {
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => void syncNow(), 1500);
+    timer.current = window.setTimeout(() => void syncNow(), 20_000);
   }, [syncNow]);
-
+  // Saves run one at a time behind the screen; the screen updates right away.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const [saving, setSaving] = useState(false);
   const save = useCallback(async (m: Mutation) => {
-    editSeq.current++;
-    try {
-      const data = await runtimeApi.mutate<{ id?: string; state: AppState }>(m);
-      setState(data.state);
-      scheduleSync();
-      return { id: data.id };
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save.");
-      return null;
-    }
-  }, [scheduleSync]);
-
+    const seq = ++editSeq.current;
+    const optimistic = m.op === "update" || m.op === "delete" || m.op === "restore";
+    if (optimistic) setState(prev => (prev ? applyLocal(prev, m) : prev));
+    // New records show at once with a placeholder id; the server copy replaces it.
+    if (m.op === "create" && SITE_ONLY.has(m.collection)) setState(prev => {
+      if (!prev) return prev;
+      const list = prev[m.collection as keyof AppState];
+      if (!Array.isArray(list)) return { ...prev, [m.collection]: [{ ...m.data, id: `pending-${seq}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null }] };
+      return { ...prev, [m.collection]: [...list, { ...m.data, id: `pending-${seq}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), deletedAt: null }] };
+    });
+    pendingSaves.current++;
+    setSaving(true);
+    const run = queue.current.catch(() => undefined).then(async () => {
+      try {
+        const data = await runtimeApi.mutate<{ id?: string; state: AppState; timing?: unknown }>(m);
+        if (data.timing) console.debug("[ivl] mutate", data.timing);
+        // A newer edit is already on screen; let its own response bring the server copy.
+        if (editSeq.current === seq) setState(data.state);
+        else if (m.op === "create" && data.id) {
+          // Newer edits are on screen: swap just the placeholder for the real record.
+          const real = (data.state[m.collection as keyof AppState] as unknown as Array<{ id: string }> | undefined)?.find(r => r.id === data.id);
+          setState(prev => {
+            const list = prev?.[m.collection as keyof AppState];
+            if (!prev || !Array.isArray(list)) return prev;
+            return { ...prev, [m.collection]: (list as Array<{ id: string }>).map(r => (r.id === `pending-${seq}` && real ? real : r)) };
+          });
+        }
+        scheduleSync();
+        return { id: data.id };
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Could not save.");
+        if (optimistic) void load();
+        return null;
+      } finally {
+        pendingSaves.current--;
+        if (!pendingSaves.current) setSaving(false);
+      }
+    });
+    queue.current = run;
+    return optimistic ? { id: "id" in m ? m.id : undefined } : run;
+  }, [scheduleSync, load]);
   const create = useCallback(async (collection: Collection, data: Record<string, unknown>) => {
     const result = await save({ op: "create", collection, data });
     return result?.id ?? null;
@@ -190,14 +226,15 @@ export function LabProvider({ children }: { children: ReactNode }) {
     // A sync request also initializes the database. Do not race it against the
     // initial state request on a brand-new deployment.
     if (!state) return;
+    const idle = () => pendingSaves.current === 0;
     const interval = window.setInterval(() => {
-      if (document.visibilityState === "visible") void syncNow();
+      if (document.visibilityState === "visible" && idle() && Date.now() - lastSync.current > 4 * 60_000) void syncNow();
     }, 60_000);
     const onFocus = () => {
-      if (Date.now() - lastSync.current > 20_000) void syncNow();
+      if (idle() && Date.now() - lastSync.current > 2 * 60_000) void syncNow();
     };
     const onVisibility = () => {
-      if (document.visibilityState === "visible" && Date.now() - lastSync.current > 20_000) void syncNow();
+      if (document.visibilityState === "visible" && idle() && Date.now() - lastSync.current > 2 * 60_000) void syncNow();
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
@@ -249,9 +286,32 @@ export function LabProvider({ children }: { children: ReactNode }) {
   const data = useMemo(() => derive(state), [state]);
 
   const value = useMemo<LabContextValue>(() => ({
-    state, data, error, route, section, go, back, syncing, syncNow, save, create, update, archive,
+    state, data, error, route, section, go, back, syncing, saving, syncNow, save, create, update, archive,
     addIdeaOpen, setAddIdeaOpen, searchOpen, setSearchOpen,
-  }), [state, data, error, route, section, go, back, syncing, syncNow, save, create, update, archive, addIdeaOpen, searchOpen]);
+  }), [state, data, error, route, section, go, back, syncing, saving, syncNow, save, create, update, archive, addIdeaOpen, searchOpen]);
 
   return <LabContext.Provider value={value}>{children}</LabContext.Provider>;
 }
+
+/** Site-only collections are simple enough to show before the server answers. */
+const SITE_ONLY = new Set<string>(["marketingRoutes", "marketTrends", "forecasts"]);
+
+/** Mirror of the Apps Script record change, so the screen updates before the server answers. */
+function applyLocal(state: AppState, m: Mutation): AppState {
+  if (!("collection" in m) || !("id" in m)) return state;
+  const key = m.collection as keyof AppState;
+  const list = state[key];
+  if (!Array.isArray(list)) return state;
+  const now = new Date().toISOString();
+  const keepDeleted = m.collection === "ideas" || m.collection === "investments";
+  let next = (list as Array<{ id: string }>).map(r => {
+    if (r.id !== m.id) return r;
+    if (m.op === "update") return { ...r, ...m.data, updatedAt: now };
+    if (m.op === "delete") return { ...r, deletedAt: now, updatedAt: now };
+    if (m.op === "restore") return { ...r, deletedAt: null, updatedAt: now };
+    return r;
+  });
+  if (m.op === "delete" && !keepDeleted) next = next.filter(r => r.id !== m.id);
+  return { ...state, [key]: next };
+}
+

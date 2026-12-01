@@ -19,6 +19,9 @@ import { InvestmentWorkspace } from "./workspace/investment-workspace";
 import { OpportunitiesPage } from "./pages/opportunities";
 import { BusinessesPage } from "./pages/businesses";
 import { IdeasInventionsPage } from "./pages/ideas-inventions";
+import { MarketingPage } from "./pages/marketing";
+import { MarketResearchPage } from "./pages/market-research";
+import { ForecastsPage } from "./pages/forecasts";
 
 export function IncomeLab() {
   return (
@@ -55,6 +58,9 @@ function Router() {
     case "investment": return <InvestmentWorkspace investmentId={route.id ?? ""} module={route.module} />;
     case "opportunities": return <OpportunitiesPage tab={route.sub} />;
     case "businesses": return <BusinessesPage tab={route.sub} />;
+    case "marketing": return <MarketingPage />;
+    case "market-research": return <MarketResearchPage />;
+    case "forecasts": return <ForecastsPage />;
     case "ideas": return <IdeasInventionsPage tab={route.sub} />;
     // Preserve old bookmarks while routing them into the new unified lenses.
     case "short-term": return route.sub ? <ShortTermPage tab={route.sub} /> : <OpportunitiesPage tab="near-term" />;

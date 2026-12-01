@@ -116,7 +116,7 @@ export async function mutate(db: Db, m: Mutation): Promise<{ id?: string }> {
 }
 
 function table(collection: Collection) {
-  const t = TABLES[collection];
+  const t = (TABLES as Partial<Record<Collection, (typeof TABLES)[keyof typeof TABLES]>>)[collection];
   if (!t) throw new MutationError(`Unknown collection: ${collection}`);
   return t;
 }

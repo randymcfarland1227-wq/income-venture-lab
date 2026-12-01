@@ -1131,7 +1131,14 @@ function apiBridgeCall(request) {
   const payload = (request && request.payload) || {};
   // Writers load→change→save the whole state, so they must not overlap: a sync that
   // started before a delete would otherwise save over it and bring the record back.
-  if (action === 'mutate' || action === 'sync') return withLock_(function() { return apiBridgeWrite_(action, payload); }, 120000);
+  if (action === 'mutate' || action === 'sync') {
+    const asked = Date.now();
+    return withLock_(function() {
+      const out = apiBridgeWrite_(action, payload);
+      if (out && out.timing) out.timing.lockWait = Date.now() - asked - out.timing.total;
+      return out;
+    }, 120000);
+  }
   let state = loadAppState_();
   if (!state) throw new Error('The Lab has not been initialized.');
   if (action === 'state') return publicState_(state);
@@ -1140,19 +1147,27 @@ function apiBridgeCall(request) {
 }
 
 function apiBridgeWrite_(action, payload) {
+  const t0 = Date.now();
   const state = loadAppState_();
   if (!state) throw new Error('The Lab has not been initialized.');
+  const tLoad = Date.now() - t0;
   if (action === 'mutate') {
     const result = mutateState_(state, payload.mutation || {});
+    const t1 = Date.now();
     saveAppState_(state);
+    const tSave = Date.now() - t1;
+    const t2 = Date.now();
     syncMutationToSheets_(state, payload.mutation || {}, result.id);
-    return { id: result.id, state: publicState_(state) };
+    return { id: result.id, state: publicState_(state), timing: { load: tLoad, save: tSave, sheets: Date.now() - t2, total: Date.now() - t0 } };
   }
   if (action === 'sync') {
     const setupLog = payload.action === 'setup' ? setup() : null;
+    const t1 = Date.now();
     const result = reconcileState_(state, payload.tabs);
+    const tRec = Date.now() - t1;
+    const t2 = Date.now();
     saveAppState_(state);
-    return { state: publicState_(state), result: result, setupLog: setupLog };
+    return { state: publicState_(state), result: result, setupLog: setupLog, timing: { load: tLoad, reconcile: tRec, save: Date.now() - t2, total: Date.now() - t0 } };
   }
   throw new Error('Unknown application action: ' + action);
 }
@@ -1280,6 +1295,8 @@ function publicState_(state) {
   return out;
 }
 
+const SITE_ONLY_COLLECTIONS_ = ['marketingRoutes', 'marketTrends', 'forecasts'];
+
 function mutateState_(state, m) {
   const now = new Date().toISOString();
   if (m.op === 'saveFinancials') {
@@ -1294,7 +1311,9 @@ function mutateState_(state, m) {
     return { id: m.key };
   }
   if (m.op === 'resolveConflict') return { id: m.id };
-  const list = state[m.collection];
+  let list = state[m.collection];
+  // Site-only collections (Marketing hubs, Market Research, Forecasts) start empty and never reach Sheets.
+  if (!Array.isArray(list) && SITE_ONLY_COLLECTIONS_.indexOf(m.collection) >= 0) list = state[m.collection] = [];
   if (!Array.isArray(list)) throw new Error('Unknown collection: ' + m.collection);
   if (m.op === 'create') {
     const id = Utilities.getUuid();

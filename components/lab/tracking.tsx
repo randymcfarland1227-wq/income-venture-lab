@@ -12,9 +12,16 @@ import { cn } from "@/lib/utils";
 // ---------------------------------------------------------------------------
 
 /** Read-only marker shown next to a title on cards and tables. */
-export function ActiveBadge({ active, compact, className }: { active?: boolean; compact?: boolean; className?: string }) {
+export function ActiveBadge({ active, compact, className, onToggle }: { active?: boolean; compact?: boolean; className?: string; onToggle?: (next: boolean) => unknown }) {
+  // Inside a card (itself a button) the toggle is a span with button semantics.
+  const flip = (e: React.SyntheticEvent) => { e.stopPropagation(); e.preventDefault(); void onToggle?.(!active); };
+  const toggle = onToggle ? {
+    role: "button", tabIndex: 0, "aria-pressed": Boolean(active), title: active ? "Mark not active" : "Mark active",
+    onClick: flip, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") flip(e); },
+    onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
+  } : {};
   return (
-    <span className={cn("active-badge", active ? "is-active" : "is-inactive", compact && "compact", className)}>
+    <span {...toggle} className={cn("active-badge", active ? "is-active" : "is-inactive", compact && "compact", onToggle && "is-toggle", className)}>
       <span className="active-dot" aria-hidden />
       {active ? "Active" : "Not Active"}
     </span>

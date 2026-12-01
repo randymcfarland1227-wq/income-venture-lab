@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Archive, ArrowDown, Clock, ChevronRight, Undo2, ArrowUp, ArrowUpRight, FlaskConical, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
+import { Archive, ArrowDown, Clock, Power, ChevronRight, Undo2, ArrowUp, ArrowUpRight, FlaskConical, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -39,8 +39,21 @@ function menuHandlers(idea: Idea, open?: MenuOpen) {
   };
 }
 
+/** Flip an idea's Active flag with an Undo toast. Shared by the menu, cards and table rows. */
+function useSetActive() {
+  const { update } = useLab();
+  return async (idea: Idea, next: boolean) => {
+    if (await update("ideas", idea.id, { active: next })) {
+      toast(next ? `“${idea.title}” is active` : `“${idea.title}” is not active`, {
+        action: { label: "Undo", onClick: () => void update("ideas", idea.id, { active: !next }) },
+      });
+    }
+  };
+}
+
 function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number }; onClose: () => void }) {
   const { update, archive, go } = useLab();
+  const setActive = useSetActive();
   const ref = useRef<HTMLDivElement>(null);
   const { idea } = menu;
   useEffect(() => {
@@ -59,7 +72,7 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
     };
   }, [onClose]);
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - 208));
-  const top = Math.max(8, Math.min(menu.y, window.innerHeight - 170));
+  const top = Math.max(8, Math.min(menu.y, window.innerHeight - 210));
   const setMaybe = async (value: boolean) => {
     onClose();
     if (await update("ideas", idea.id, { maybeLater: value })) {
@@ -72,6 +85,9 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
     <div ref={ref} role="menu" className="idea-menu" style={{ left, top }} onContextMenu={e => e.preventDefault()}>
       <div className="idea-menu-title">{idea.title}</div>
       <button role="menuitem" type="button" onClick={() => { onClose(); go(`idea/${idea.id}`); }}><ArrowUpRight className="size-4" /> Open</button>
+      <button role="menuitem" type="button" onClick={() => { onClose(); void setActive(idea, !idea.active); }}>
+        <Power className="size-4" /> {idea.active ? "Mark not active" : "Mark active"}
+      </button>
       <button role="menuitem" type="button" onClick={() => void setMaybe(!idea.maybeLater)}>
         {idea.maybeLater ? <Undo2 className="size-4" /> : <Clock className="size-4" />} {idea.maybeLater ? "Move back to list" : "Maybe later"}
       </button>
@@ -97,6 +113,7 @@ export const DEFAULT_METRICS: CardMetric[] = [
 
 export function IdeaCard({ idea, metrics = DEFAULT_METRICS, onMenu }: { idea: Idea; metrics?: CardMetric[]; onMenu?: MenuOpen }) {
   const { go, data } = useLab();
+  const setActive = useSetActive();
   const running = data.actuals.get(idea.id)?.running ?? 0;
   const todo = openTaskCount(idea.tasks);
   const summary = (idea.description || idea.personalFitAngle || idea.howItEarns || "Ready for a thesis and a first low-cost test.")
@@ -111,7 +128,7 @@ export function IdeaCard({ idea, metrics = DEFAULT_METRICS, onMenu }: { idea: Id
       </div>
       <div className="card-title-row">
         <h3 className="idea-card-title">{idea.title}</h3>
-        <ActiveBadge active={idea.active} />
+        <ActiveBadge active={idea.active} onToggle={onMenu ? next => setActive(idea, next) : undefined} />
       </div>
       <StatusPill status={idea.status} />
       <p className="idea-card-desc">{summary}</p>
@@ -144,6 +161,7 @@ export type Column = {
 };
 
 export function IdeaTable({ ideas, columns, onMenu }: { ideas: Idea[]; columns: Column[]; onMenu?: MenuOpen }) {
+  const setActive = useSetActive();
   const { go } = useLab();
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const rows = useMemo(() => {
@@ -180,7 +198,7 @@ export function IdeaTable({ ideas, columns, onMenu }: { ideas: Idea[]; columns: 
           {rows.map(i => (
             <tr key={i.id} {...menuHandlers(i, onMenu)} onClick={() => go(`idea/${i.id}`)} tabIndex={0} onKeyDown={e => { if (e.key === "Enter") go(`idea/${i.id}`); }}>
               <th scope="row" className="sticky-col">
-                <span className="table-title">{i.title} <ActiveBadge active={i.active} compact /></span>
+                <span className="table-title">{i.title} <ActiveBadge active={i.active} compact onToggle={onMenu ? next => setActive(i, next) : undefined} /></span>
                 <span className="table-sub">{i.category}</span>
               </th>
               {columns.map(c => (

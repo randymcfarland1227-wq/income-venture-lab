@@ -283,12 +283,64 @@ export type AppState = {
   sync: SyncSummary;
   /** Where each synced record currently lives in the Sheets, by sync id. */
   sheetRows: Record<string, Array<{ tab: string; row: number | null }>>;
+  /** Site-only (never reach Sheets): Businesses › Marketing, Market Research, Forecasts. */
+  marketingRoutes?: MarketingRouteRecord[];
+  marketTrends?: MarketTrend[];
+  forecasts?: Forecast[];
+};
+
+type SiteRecord = { id: string; createdAt?: string; updatedAt?: string; deletedAt?: string | null };
+
+/** Your own numbers and notes for one marketing route (built-in routes are matched by routeKey). */
+export type MarketingRouteRecord = SiteRecord & {
+  routeKey: string;
+  name?: string;
+  status?: "Using" | "Testing" | "Considering" | "Not for now" | "";
+  monthlySpend?: number | null;
+  monthlyReturn?: number | null;
+  ideaIds?: string[];
+  notes?: string;
+  costNote?: string;
+  roiNote?: string;
+  bestFor?: string;
+};
+
+export type MarketTrend = SiteRecord & {
+  name: string;
+  kind: "Growing market" | "Emerging market" | "Trend" | "Cooling";
+  category?: string;
+  signal?: string;
+  evidence?: string;
+  source?: string;
+  relevance?: number | null;
+  ideaIds?: string[];
+  notes?: string;
+};
+
+export type ForecastInputs = {
+  months: number;
+  price: number;
+  unitsStart: number;
+  growthPct: number;
+  unitCost: number;
+  feesPct: number;
+  fixedMonthly: number;
+  marketingMonthly: number;
+  startup: number;
+};
+
+export type Forecast = SiteRecord & {
+  name: string;
+  ideaId: string | null;
+  inputs: ForecastInputs;
+  notes?: string;
 };
 
 /** Collections that the generic record API can create, update and delete. */
 export type Collection =
   | "ideas" | "experiments" | "sprint" | "research" | "competitors" | "assumptions"
-  | "barriers" | "milestones" | "expenses" | "findings" | "investments" | "investmentExperiments";
+  | "barriers" | "milestones" | "expenses" | "findings" | "investments" | "investmentExperiments"
+  | "marketingRoutes" | "marketTrends" | "forecasts";
 
 // ---------------------------------------------------------------------------
 // Classification
