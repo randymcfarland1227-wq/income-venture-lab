@@ -1,5 +1,6 @@
 /** Life Hub postMessage bridge — source id `income`. See frontier LIFE_HUB.md. */
 
+import { listIdeas } from "./venture-lists";
 import type { AppState, LabTask } from "@/lib/domain";
 
 /** Allowed Life Hub parent origins (GitHub Pages primary + legacy Worker). */
@@ -115,7 +116,10 @@ export function buildIncomeSnapshot(state: AppState): LifeHubSnapshot {
 
   const tasks: LifeHubTask[] = [];
   const featured: LifeHubFeatured[] = [];
+  // Ideas whose tasks moved into shared lists: those tasks live in the pursuit's Life Hub project now.
+  const listed = listIdeas();
   for (const item of active) {
+    if (item.collection === "ideas" && listed.has(item.id)) continue;
     const url = `${ORIGIN_URL}#/${item.collection === "investments" ? "investment" : "idea"}/${encodeURIComponent(item.id)}`;
     for (const t of item.tasks) {
       const id = taskHubId(item, t.id);

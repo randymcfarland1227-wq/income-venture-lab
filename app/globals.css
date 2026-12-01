@@ -801,6 +801,25 @@ button.link-chip:hover { background: #d9e7e1; }
 .task-empty { margin-top: .8rem; font-size: .85rem; color: var(--muted-foreground); }
 .task-done-toggle { margin-top: .6rem; font-size: .75rem; font-weight: 650; color: var(--primary); }
 .task-done-toggle:hover { text-decoration: underline; }
+/* Several named lists in the idea pop-out (shared with Life Hub) */
+.vl-lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .9rem; margin-top: .85rem; }
+.vl-list { border: 1px solid #e3e9e6; border-radius: .9rem; padding: .7rem .75rem .8rem; background: #fbfcfb; min-width: 0; }
+.vl-list .task-list { margin-top: .35rem; }
+.vl-list .task-add { margin-top: .5rem; }
+.vl-list-head { display: flex; align-items: center; gap: .5rem; }
+.vl-list-name { display: inline-flex; align-items: center; gap: .35rem; font-weight: 700; font-size: .92rem; text-align: left; min-width: 0; }
+.vl-list-name svg { opacity: 0; color: var(--muted-foreground); }
+.vl-list-name:hover svg, .vl-list-name:focus-visible svg { opacity: 1; }
+.vl-rename { flex: 1; min-width: 0; }
+.vl-list-count { font-size: .72rem; font-weight: 650; color: var(--muted-foreground); white-space: nowrap; }
+.vl-list-tools { margin-left: auto; display: inline-flex; gap: .1rem; }
+.vl-list-tools button { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 999px; color: var(--muted-foreground); }
+.vl-list-tools button:hover:not(:disabled) { background: #e9eeec; color: var(--foreground); }
+.vl-list-tools button:disabled { opacity: .3; }
+.vl-new-list { margin-top: 1rem; }
+.vl-tag, .vl-due { margin-left: .4rem; font-size: .68rem; font-weight: 650; border-radius: 999px; padding: .05rem .45rem; background: #eef3f0; color: var(--muted-foreground); white-space: nowrap; }
+.vl-task-note { display: block; font-size: .76rem; color: var(--muted-foreground); }
+.vl-note { margin-top: .4rem; font-size: .75rem; color: var(--muted-foreground); }
 .dark .active-badge.is-active { background: #173827; color: #91d5a7; }
 .dark .active-badge.is-active .active-dot { background: #3ccf78; box-shadow: 0 0 0 3px rgba(60,207,120,.2); }
 .dark .active-badge.is-inactive { background: #1c2c29; color: #9eb0ab; }

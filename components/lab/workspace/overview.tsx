@@ -8,7 +8,7 @@ import {
 } from "@/lib/domain";
 import { WORKBOOKS } from "@/lib/sync/tabs";
 import { useLab } from "../store";
-import { TaskList } from "../tracking";
+import { VentureLists } from "../venture-lists";
 import { Editable } from "../ui";
 import { DetailField, useIdeaSave } from "./common";
 
@@ -22,7 +22,7 @@ export function OverviewModule({ idea }: { idea: Idea }) {
 
   return (
     <div className="ws-grid">
-      <TaskList key={idea.id} tasks={idea.tasks} onSave={tasks => update("ideas", idea.id, { tasks })} className="span-3" />
+      <VentureLists key={idea.id} ideaId={idea.id} legacy={idea.tasks} onLegacySave={tasks => update("ideas", idea.id, { tasks })} className="span-3" />
 
       <section className="ws-card span-2">
         <p className="eyebrow">Opportunity Thesis</p>
