@@ -267,6 +267,10 @@ export function LabProvider({ children }: { children: ReactNode }) {
   updateRef.current = update;
   useEffect(() => attachIncomeLifeHubBridge({
     getState: () => stateRef.current,
+    completeTodo: async todoId => {
+      if (!stateRef.current?.labTasks?.some(t => t.id === todoId && !t.done)) return;
+      await updateRef.current("labTasks", todoId, { done: true, doneAt: new Date().toISOString() });
+    },
     completeTask: async (collection, itemId, taskId) => {
       const current = stateRef.current;
       const item = collection === "ideas"

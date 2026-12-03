@@ -139,6 +139,23 @@ export function buildIncomeSnapshot(state: AppState): LifeHubSnapshot {
     }
   }
 
+  // Overview to-dos (site-only `labTasks`) count as Venture Lab tasks on Life Hub too.
+  for (const t of state.labTasks ?? []) {
+    if (t.deletedAt) continue;
+    const id = `todo:${t.id}`;
+    const idea = t.linkIdeaId ? state.ideas.find(i => i.id === t.linkIdeaId) : undefined;
+    const detail = idea?.title || "Venture Lab to-do";
+    const url = idea ? `${ORIGIN_URL}#/idea/${encodeURIComponent(idea.id)}` : ORIGIN_URL;
+    if (t.done) {
+      const at = t.doneAt ? Date.parse(t.doneAt) : NaN;
+      if (Number.isFinite(at) && at >= cutoff) tasks.push({ id, title: t.text, detail, status: "done", completedAt: t.doneAt ?? undefined, originUrl: url, tag: "To do" });
+      continue;
+    }
+    const starred = Boolean(stars[id]);
+    tasks.push({ id, title: t.text, detail, status: "open", starred, originUrl: url, tag: "To do" });
+    if (starred) featured.push({ id, title: t.text, detail, meta: "To do", originUrl: url, completable: true, tag: "To do" });
+  }
+
   const pursuitStatus = (s: string) => /^(active|building)$/i.test((s || "").trim());
   const pursuits: LifeHubTask[] = state.ideas
     .filter(i => !i.deletedAt && (i.active || pursuitStatus(i.status)))
@@ -155,7 +172,7 @@ export function buildIncomeSnapshot(state: AppState): LifeHubSnapshot {
     source: INCOME_SOURCE,
     shelves: [{ id: "pursuits", label: "Active pursuits", items: pursuits }],
     metrics: {
-      // Open tasks on active items (Life Hub shows this as its to-do count)
+      // Open tasks on active items + Overview to-dos (Life Hub shows this as its to-do count)
       activeTasks: tasks.filter(t => t.status === "open").length,
       active: active.length,
       // Investments are left out of "not active" on purpose
@@ -189,6 +206,8 @@ export function postIncomeSnapshot(state: AppState, target?: MessageEventSource 
 
 type BridgeHandlers = {
   getState: () => AppState | null;
+  /** Mark one Overview to-do (`labTasks`) done (Life Hub "Done"). */
+  completeTodo?: (todoId: string) => Promise<void> | void;
   /** Mark one task on an idea / investment done (Life Hub "Done"). */
   completeTask?: (collection: "ideas" | "investments", itemId: string, taskId: string) => Promise<void> | void;
   onSnapshot?: () => void;
@@ -220,6 +239,7 @@ export function attachIncomeLifeHubBridge(handlers: BridgeHandlers) {
     if (type === "randys-workroom:complete") {
       const ref = parseTaskHubId(rawId);
       if (ref && handlers.completeTask) await handlers.completeTask(ref.collection, ref.itemId, ref.taskId);
+      else if (rawId.startsWith("todo:") && handlers.completeTodo) await handlers.completeTodo(rawId.slice(5));
       setIncomeStarred(rawId, false);
       const state = handlers.getState();
       if (state) postIncomeSnapshot(state, event.source, event.origin);
