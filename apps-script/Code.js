@@ -1346,11 +1346,12 @@ function combineIdeas_(state, fromId, intoId, now) {
   if (!from || !into || from === into) throw new Error('Pick two different ideas to combine.');
   const empty = function(v) { return v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length); };
   Object.keys(from).forEach(function(k) {
-    if (PROTECTED_STATE_FIELDS.indexOf(k) >= 0 || k === 'title' || k === 'mergedInto') return;
+    if (PROTECTED_STATE_FIELDS.indexOf(k) >= 0 || ['title','mergedInto','ventureTrack','horizon','active','tasks','taskLists','maybeLater'].indexOf(k) >= 0) return;
     if (empty(into[k]) && !empty(from[k])) into[k] = from[k];
   });
   ['tasks', 'taskLists'].forEach(function(k) {
-    if (!Array.isArray(from[k]) || !Array.isArray(into[k]) || from[k] === into[k]) return;
+    if (!Array.isArray(from[k]) || !from[k].length) return;
+    if (!Array.isArray(into[k])) { into[k] = from[k]; return; }
     const have = {}; into[k].forEach(function(t) { have[t.id] = true; });
     into[k] = into[k].concat(from[k].filter(function(t) { return !have[t.id]; }));
   });
