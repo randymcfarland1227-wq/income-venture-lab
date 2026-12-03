@@ -1049,3 +1049,7 @@ button.link-chip:hover { background: #d9e7e1; }
 .dark .vl-list { background: #192926; border-color: #2a3f3a; }
 .dark .vl-list-tools button:hover:not(:disabled) { background: #243934; }
 .dark :is(.vl-tag, .vl-due) { background: #22352f; color: #b6c7c2; }
+
+/* Notes / Path to achieve: Life Hub % ring switch */
+.vl-notes .vl-ring-toggle { display: inline-flex; align-items: center; gap: .45rem; font-size: .8rem; padding: .35rem .6rem; border-radius: 999px; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
+.vl-notes .vl-ring-toggle input { accent-color: var(--primary); width: 1rem; height: 1rem; }

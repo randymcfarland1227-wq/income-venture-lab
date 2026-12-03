@@ -18,11 +18,14 @@ export type TaskRow = {
   t: "task"; p: string; id: string; list: string; order: number; text: string; done: boolean;
   doneAt?: string; note?: string; due?: string; x?: Record<string, unknown>; at: string; gone?: boolean;
 };
-export type VentureRow = ListRow | TaskRow;
+/** One per idea (`<idea>/m/card`): the Notes / Path to achieve text and the Life Hub % ring switch. */
+export type MetaRow = { t: "meta"; p: string; id: "card"; notes?: string; noRing?: boolean; at: string; gone?: boolean };
+export type VentureRow = ListRow | TaskRow | MetaRow;
 export type Rows = Record<string, VentureRow>;
 
 export const listKey = (p: string, id: string) => `${p}/l/${id}`;
 export const taskKey = (p: string, id: string) => `${p}/t/${id}`;
+export const metaKey = (p: string) => `${p}/m/card`;
 
 export function lifeHubKey(): string | null {
   try {
@@ -60,7 +63,7 @@ export function listIdeas(): Set<string> {
 }
 export function rememberListIdeas(rows: Rows) {
   try {
-    const ids = new Set(Object.values(rows).map(r => r.p));
+    const ids = new Set(Object.values(rows).filter(r => r.t !== "meta").map(r => r.p));
     localStorage.setItem(MIGRATED_KEY, JSON.stringify([...ids]));
   } catch { /* storage off */ }
 }
@@ -94,4 +97,4 @@ export function listsFor(p: string, rows: Rows): ViewList[] {
   return lists;
 }
 
-export const hasRows = (p: string, rows: Rows) => Object.values(rows).some(r => r.p === p);
+export const hasRows = (p: string, rows: Rows) => Object.values(rows).some(r => r.p === p && r.t !== "meta");
