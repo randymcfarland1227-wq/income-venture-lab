@@ -1046,3 +1046,6 @@ button.link-chip:hover { background: #d9e7e1; }
 .dark :is(input, textarea)::placeholder { color: #7f9690; opacity: 1; }
 .dark .editable-placeholder { color: #8aa29c; }
 .dark .view-toggle button[aria-pressed=true] { color: var(--primary-foreground); }
+.dark .vl-list { background: #192926; border-color: #2a3f3a; }
+.dark .vl-list-tools button:hover:not(:disabled) { background: #243934; }
+.dark :is(.vl-tag, .vl-due) { background: #22352f; color: #b6c7c2; }
