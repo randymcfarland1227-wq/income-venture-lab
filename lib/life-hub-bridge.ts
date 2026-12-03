@@ -1,6 +1,6 @@
 /** Life Hub postMessage bridge — source id `income`. See frontier LIFE_HUB.md. */
 
-import { listIdeas } from "./venture-lists";
+import { lifeHubKey, listIdeas, pushRows, type VentureRow } from "./venture-lists";
 import type { AppState, LabTask } from "@/lib/domain";
 
 /** Allowed Life Hub parent origins (GitHub Pages primary + legacy Worker). */
@@ -172,6 +172,7 @@ export function postIncomeSnapshot(state: AppState, target?: MessageEventSource 
   // frame) is not Randy's real lab: sending it would overwrite Life Hub's pursuits/tasks with stale data.
   if ((state as AppState & { staticSeed?: boolean }).staticSeed) return;
   const message = { type: "randys-workroom:snapshot" as const, payload: buildIncomeSnapshot(state) };
+  queueSnapshotRow(message.payload);
   const fanout: string[] = origin === LIFE_HUB_ORIGIN ? [...LIFE_HUB_ORIGINS] : [origin];
   try {
     if (target && "postMessage" in target) (target as Window).postMessage(message, { targetOrigin: origin });
@@ -228,4 +229,26 @@ export function attachIncomeLifeHubBridge(handlers: BridgeHandlers) {
 
   window.addEventListener("message", onMessage);
   return () => window.removeEventListener("message", onMessage);
+}
+
+/**
+ * Life Hub only got a fresh snapshot when the lab was opened from it, so merged/deleted pursuits lingered
+ * there. The snapshot also goes into the shared venture-lists rows (`_income/m/snapshot`); Life Hub's
+ * minute sync re-posts it to itself (same github.io origin). Sent only when it really changed.
+ */
+const SNAP_SIG_KEY = "ivl-snapshot-row-sig";
+let snapTimer: ReturnType<typeof setTimeout> | undefined;
+function queueSnapshotRow(snapshot: LifeHubSnapshot) {
+  if (typeof window === "undefined" || !lifeHubKey()) return;
+  clearTimeout(snapTimer);
+  snapTimer = setTimeout(() => {
+    const { refreshedAt: _r, ...rest } = snapshot;
+    void _r;
+    const sig = JSON.stringify(rest);
+    try { if (localStorage.getItem(SNAP_SIG_KEY) === sig) return; } catch { /* storage off */ }
+    const row = { t: "meta", p: "_income", id: "snapshot", snapshot, at: new Date().toISOString() } as unknown as VentureRow;
+    pushRows({ "_income/m/snapshot": row })
+      .then(() => { try { localStorage.setItem(SNAP_SIG_KEY, sig); } catch { /* storage off */ } })
+      .catch(() => undefined);
+  }, 2500);
 }
