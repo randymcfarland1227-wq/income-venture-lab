@@ -145,6 +145,7 @@ export const FORMS: Record<Collection | "marketResearch", FieldSpec[]> = {
     { key: "notes", label: "So what for me", type: "textarea", wide: true, placeholder: "Which idea could ride this, and how" },
   ],
   forecasts: [],
+  labTasks: [],
   findings: [
     { key: "title", label: "Finding", type: "text", wide: true, required: true, placeholder: "A conclusion drawn from research or experiments" },
     { key: "body", label: "Explanation", type: "textarea", wide: true },

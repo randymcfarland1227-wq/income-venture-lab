@@ -7,14 +7,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { HORIZONS, INCOME_STYLES, OPPORTUNITY_TYPES } from "@/lib/domain";
+import { HORIZONS, INCOME_STYLES, OPPORTUNITY_TYPES, ideaGroups } from "@/lib/domain";
 import { useLab } from "./store";
 
 const DESTINATIONS = ["Opportunity", "Active Business", "Idea or Invention"] as const;
 const TRACK_FOR_DESTINATION: Record<string, "Venture Studio" | "Idea Vault" | null> = {
   Opportunity: null, "Active Business": "Venture Studio", "Idea or Invention": "Idea Vault",
 };
-const EMPTY = { title: "", destination: "Opportunity", horizon: "Short Term", incomeStyle: "Active", opportunityType: "Service Business", category: "", description: "" };
+const EMPTY = { title: "", destination: "Opportunity", horizon: "Short Term", incomeStyle: "Active", opportunityType: "Service Business", category: "", description: "", group: "" };
 
 const HORIZON_HINT: Record<string, string> = {
   "Short Term": "Adds a row to Income Ideas in the short-term workbook.",
@@ -34,6 +34,7 @@ export function AddIdeaDialog() {
   };
 
   const categories = useMemo(() => [...new Set(data.ideas.map(i => i.category).filter(Boolean))].sort(), [data.ideas]);
+  const groups = useMemo(() => ideaGroups(data.ideas), [data.ideas]);
   const set = (key: keyof typeof EMPTY, value: string) => setDraft(d => ({ ...d, [key]: value }));
 
   useEffect(() => {
@@ -76,8 +77,8 @@ export function AddIdeaDialog() {
     e.preventDefault();
     if (!draft.title.trim()) return;
     setBusy(true);
-    const { destination, ...idea } = draft;
-    const id = await create("ideas", { ...idea, ventureTrack: TRACK_FOR_DESTINATION[destination] ?? null, category: draft.category.trim() || draft.opportunityType });
+    const { destination, group, ...idea } = draft;
+    const id = await create("ideas", { ...idea, group: group.trim() || null, ventureTrack: TRACK_FOR_DESTINATION[destination] ?? null, category: draft.category.trim() || draft.opportunityType });
     setBusy(false);
     if (id) {
       setOpen(false);
@@ -132,6 +133,11 @@ export function AddIdeaDialog() {
                 <Input id="idea-category" list="idea-categories" value={draft.category} onChange={e => set("category", e.target.value)} placeholder="e.g. Events" className="h-11" />
                 <datalist id="idea-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>
               </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="idea-group">Group <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Input id="idea-group" list="idea-groups" value={draft.group} onChange={e => set("group", e.target.value)} placeholder="e.g. Make money with AI — pick one or type a new group" className="h-11" />
+              <datalist id="idea-groups">{groups.map(g => <option key={g} value={g} />)}</datalist>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="idea-description">Why Is This Interesting?</Label>

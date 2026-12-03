@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Archive, ArrowDown, Clock, Power, ChevronRight, Undo2, ArrowUp, ArrowUpRight, FlaskConical, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
+import { Archive, ArrowDown, Check, ChevronLeft, Clock, FolderInput, FolderMinus, Pencil, Plus, Power, ChevronRight, Undo2, ArrowUp, ArrowUpRight, FlaskConical, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { isAvoided, isInvestmentIdea, isSetAside, monthYear, moneyRange, startupMax, statusRank, timeToMoney, type Idea } from "@/lib/domain";
+import { ideaGroups, isAvoided, isInvestmentIdea, isSetAside, monthYear, moneyRange, startupMax, statusRank, timeToMoney, type Idea } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 import { useLab } from "./store";
 import { ActiveBadge, openTaskCount } from "./tracking";
@@ -51,10 +51,27 @@ function useSetActive() {
   };
 }
 
+/** Put an idea in a group (or take it out) with an Undo toast. */
+function useSetGroup() {
+  const { update } = useLab();
+  return async (idea: Idea, group: string | null) => {
+    const before = idea.group ?? null;
+    if (await update("ideas", idea.id, { group })) {
+      toast(group ? `“${idea.title}” → ${group}` : `“${idea.title}” left ${before ?? "its group"}`, {
+        action: { label: "Undo", onClick: () => void update("ideas", idea.id, { group: before }) },
+      });
+    }
+  };
+}
+
 function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number }; onClose: () => void }) {
-  const { update, archive, go } = useLab();
+  const { update, archive, go, data } = useLab();
   const setActive = useSetActive();
+  const setGroup = useSetGroup();
   const ref = useRef<HTMLDivElement>(null);
+  const [picking, setPicking] = useState(false);
+  const [newGroup, setNewGroup] = useState("");
+  const groups = useMemo(() => ideaGroups(data.ideas), [data.ideas]);
   const { idea } = menu;
   useEffect(() => {
     const close = () => onClose();
@@ -72,7 +89,8 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
     };
   }, [onClose]);
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - 208));
-  const top = Math.max(8, Math.min(menu.y, window.innerHeight - 210));
+  const top = Math.max(8, Math.min(menu.y, window.innerHeight - (picking ? 340 : 250)));
+  const pick = (g: string | null) => { onClose(); if ((idea.group ?? null) !== g) void setGroup(idea, g); };
   const setMaybe = async (value: boolean) => {
     onClose();
     if (await update("ideas", idea.id, { maybeLater: value })) {
@@ -84,7 +102,27 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
   return (
     <div ref={ref} role="menu" className="idea-menu" style={{ left, top }} onContextMenu={e => e.preventDefault()}>
       <div className="idea-menu-title">{idea.title}</div>
+      {picking ? (
+        <>
+          <button role="menuitem" type="button" className="menu-back" onClick={() => setPicking(false)}><ChevronLeft className="size-4" /> Move to group</button>
+          <div className="menu-scroll">
+            {groups.map(g => (
+              <button key={g} role="menuitem" type="button" onClick={() => pick(g)}>
+                {idea.group === g ? <Check className="size-4" /> : <span className="size-4" />} {g}
+              </button>
+            ))}
+          </div>
+          <form className="menu-new" onSubmit={e => { e.preventDefault(); const g = newGroup.trim(); if (g) pick(g); }}>
+            <Plus className="size-4" />
+            <input autoFocus value={newGroup} onChange={e => setNewGroup(e.target.value)} placeholder="New group…" aria-label="New group name" />
+          </form>
+          {idea.group && <button role="menuitem" type="button" onClick={() => pick(null)}><FolderMinus className="size-4" /> Remove from group</button>}
+        </>
+      ) : <>
       <button role="menuitem" type="button" onClick={() => { onClose(); go(`idea/${idea.id}`); }}><ArrowUpRight className="size-4" /> Open</button>
+      <button role="menuitem" type="button" onClick={() => setPicking(true)}>
+        <FolderInput className="size-4" /> {idea.group ? "Change group…" : "Move to group…"}
+      </button>
       <button role="menuitem" type="button" onClick={() => { onClose(); void setActive(idea, !idea.active); }}>
         <Power className="size-4" /> {idea.active ? "Mark not active" : "Mark active"}
       </button>
@@ -94,6 +132,7 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
       <button role="menuitem" type="button" className="danger" onClick={() => { onClose(); void archive("ideas", idea.id, idea.title); }}>
         <Archive className="size-4" /> Delete
       </button>
+      </>}
     </div>
   );
 }
@@ -105,10 +144,10 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
 export type CardMetric = { label: string; value: (idea: Idea) => ReactNode };
 
 export const DEFAULT_METRICS: CardMetric[] = [
-  { label: "Startup cost", value: i => (startupMax(i) === null ? "—" : moneyRange(i.startupLow, i.startupHigh)) },
-  { label: "Build time", value: i => i.buildTime || "—" },
-  { label: "Time to first $", value: timeToMoney },
-  { label: "Earning / mo", value: i => (i.monthlyLow === null && i.monthlyHigh === null ? "—" : moneyRange(i.monthlyLow, i.monthlyHigh, true)) },
+  { label: "Startup", value: i => (startupMax(i) === null ? "—" : moneyRange(i.startupLow, i.startupHigh)) },
+  { label: "Build", value: i => i.buildTime || "—" },
+  { label: "First $", value: timeToMoney },
+  { label: "Earns / mo", value: i => (i.monthlyLow === null && i.monthlyHigh === null ? "—" : moneyRange(i.monthlyLow, i.monthlyHigh, true)) },
 ];
 
 export function IdeaCard({ idea, metrics = DEFAULT_METRICS, onMenu }: { idea: Idea; metrics?: CardMetric[]; onMenu?: MenuOpen }) {
@@ -116,23 +155,16 @@ export function IdeaCard({ idea, metrics = DEFAULT_METRICS, onMenu }: { idea: Id
   const setActive = useSetActive();
   const running = data.actuals.get(idea.id)?.running ?? 0;
   const todo = openTaskCount(idea.tasks);
-  const summary = (idea.description || idea.personalFitAngle || idea.howItEarns || "Ready for a thesis and a first low-cost test.")
-    .replace(/income-opportunity pipeline/gi, "income plan");
+  const summary = (idea.description || idea.personalFitAngle || idea.howItEarns || "").replace(/income-opportunity pipeline/gi, "income plan");
+  const kicker = (isInvestmentIdea(idea) ? [idea.category] : [idea.horizon, idea.opportunityType, idea.incomeStyle]).filter(Boolean).join(" · ");
   return (
     <button type="button" onClick={() => go(`idea/${idea.id}`)} className="idea-card" {...menuHandlers(idea, onMenu)}>
-      <div className="flex items-start justify-between gap-3">
-        <span className="card-kicker">{(isInvestmentIdea(idea) ? [idea.category] : [idea.horizon, idea.opportunityType, idea.incomeStyle]).filter(Boolean).join(" · ")}</span>
-        {running > 0 && (
-          <span className="testing-flag" title={`${running} experiment running`}><FlaskConical className="size-3" /> Testing</span>
-        )}
-      </div>
       <div className="card-title-row">
         <h3 className="idea-card-title">{idea.title}</h3>
-        <ActiveBadge active={idea.active} onToggle={onMenu ? next => setActive(idea, next) : undefined} />
+        <ActiveBadge active={idea.active} compact onToggle={onMenu ? next => setActive(idea, next) : undefined} />
       </div>
-      <StatusPill status={idea.status} />
-      <p className="idea-card-desc">{summary}</p>
-      <dl className={metrics.length === 4 ? "card-metrics four" : "card-metrics"}>
+      {summary && <p className="idea-card-desc">{summary}</p>}
+      <dl className="card-metrics">
         {metrics.map(m => (
           <div key={m.label}>
             <dt>{m.label}</dt>
@@ -141,8 +173,10 @@ export function IdeaCard({ idea, metrics = DEFAULT_METRICS, onMenu }: { idea: Id
         ))}
       </dl>
       <div className="idea-card-foot">
-        <span>Updated {monthYear(idea.updatedAt)}{todo > 0 && ` · ${todo} task${todo === 1 ? "" : "s"}`}</span>
-        <span className="open-link">Open Workspace <ArrowUpRight className="size-3.5" /></span>
+        <StatusPill status={idea.status} />
+        {running > 0 && <span className="testing-flag" title={`${running} experiment running`}><FlaskConical className="size-3" /> Testing</span>}
+        <span className="truncate" title={kicker}>{kicker}</span>
+        {todo > 0 && <span className="ml-auto shrink-0">{todo} task{todo === 1 ? "" : "s"}</span>}
       </div>
     </button>
   );
@@ -318,6 +352,19 @@ export function OpportunityLibrary({
     return [...map.entries()];
   }, [visible, groupBy]);
 
+  // Your own groups ("Make money with AI"…): named groups first, the rest after.
+  const named = useMemo(() => {
+    if (groupBy || !visible.some(i => i.group)) return null;
+    const map = new Map<string, Idea[]>();
+    for (const i of visible) { const g = (i.group ?? "").trim(); if (g) map.set(g, [...(map.get(g) ?? []), i]); }
+    return { groups: [...map.entries()].sort(([a], [b]) => a.localeCompare(b)), rest: visible.filter(i => !(i.group ?? "").trim()) };
+  }, [visible, groupBy]);
+  const [collapsed, setCollapsed] = useStored<string[]>("lab:groups-collapsed", []);
+  const toggleGroup = (g: string) => setCollapsed(collapsed.includes(g) ? collapsed.filter(x => x !== g) : [...collapsed, g]);
+  const content = (list: Idea[]) => view === "table"
+    ? <IdeaTable ideas={list} columns={columns} onMenu={openMenu} />
+    : <div className="idea-grid">{list.map(i => <IdeaCard key={i.id} idea={i} metrics={metrics} onMenu={openMenu} />)}</div>;
+
   return (
     <div className="library">
       <div className="library-toolbar">
@@ -383,6 +430,18 @@ export function OpportunityLibrary({
 
       {visible.length === 0 ? (
         <Empty title={emptyTitle} text={active.length || text ? "No opportunities match these filters." : emptyText} />
+      ) : named ? (
+        <div className="idea-groups">
+          {named.groups.map(([name, list]) => (
+            <GroupSection key={name} name={name} ideas={list} open={!collapsed.includes(name)} onToggle={() => toggleGroup(name)}>{content(list)}</GroupSection>
+          ))}
+          {named.rest.length > 0 && (
+            <section>
+              <h3 className="ig-head ig-rest">Not in a group <span className="ig-count">{named.rest.length}</span></h3>
+              {content(named.rest)}
+            </section>
+          )}
+        </div>
       ) : view === "table" ? (
         <IdeaTable ideas={visible} columns={columns} onMenu={openMenu} />
       ) : groups ? (
@@ -414,5 +473,45 @@ export function OpportunityLibrary({
       )}
       {menu && <IdeaMenu menu={menu} onClose={() => setMenu(null)} />}
     </div>
+  );
+}
+
+/** One of your groups: collapsible header with count, combined earning range and rename. */
+function GroupSection({ name, ideas, open, onToggle, children }: { name: string; ideas: Idea[]; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const { data, update } = useLab();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const lows = ideas.map(i => i.monthlyLow ?? i.monthlyHigh).filter((x): x is number => x !== null);
+  const highs = ideas.map(i => i.monthlyHigh ?? i.monthlyLow).filter((x): x is number => x !== null);
+  const earn = lows.length || highs.length ? moneyRange(lows.reduce((a, b) => a + b, 0), highs.reduce((a, b) => a + b, 0), true) : null;
+  const activeCount = ideas.filter(i => i.active).length;
+  const rename = () => {
+    setEditing(false);
+    const next = draft.trim();
+    if (!next || next === name) return;
+    // Rename everywhere: Opportunities, Businesses and Ideas share the group list.
+    for (const i of data.ideas) if ((i.group ?? "").trim() === name) void update("ideas", i.id, { group: next });
+    toast(`Renamed “${name}” to “${next}”`);
+  };
+  return (
+    <section className={cn("idea-group", !open && "closed")}>
+      <div className="ig-head">
+        <button type="button" className="ig-toggle" onClick={onToggle} aria-expanded={open}>
+          <ChevronRight className="size-4 ig-chevron" />
+          {!editing && <span className="ig-name">{name}</span>}
+        </button>
+        {editing ? (
+          <form onSubmit={e => { e.preventDefault(); rename(); }} className="ig-rename">
+            <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} onBlur={rename} onKeyDown={e => { if (e.key === "Escape") { setDraft(name); setEditing(false); } }} aria-label="Group name" />
+          </form>
+        ) : (
+          <button type="button" className="ig-edit" title="Rename group" aria-label={`Rename ${name}`} onClick={() => { setDraft(name); setEditing(true); }}><Pencil className="size-3" /></button>
+        )}
+        <span className="ig-count">{ideas.length}</span>
+        {activeCount > 0 && <span className="ig-meta">{activeCount} active</span>}
+        {earn && <span className="ig-meta">{earn} combined</span>}
+      </div>
+      {open && children}
+    </section>
   );
 }

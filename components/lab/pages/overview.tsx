@@ -6,6 +6,7 @@ import {
   relativeTime, shortDate, type Idea,
 } from "@/lib/domain";
 import { HEALTH_LABEL, SyncDot, useSyncHealth } from "../shell";
+import { AddLabTask, LabTodoRow, useLabTodos } from "../lab-tasks";
 import { useLab } from "../store";
 import { PageHeader, StatusPill } from "../ui";
 
@@ -14,6 +15,7 @@ const ADVANCED = new Set(["Build", "Launch", "Scale"]);
 export function OverviewPage() {
   const { data, state, go, update } = useLab();
   const health = useSyncHealth();
+  const todos = useLabTodos();
   const ideas = data.ideas;
 
   // Open tasks across every idea and investment, oldest first.
@@ -82,7 +84,9 @@ export function OverviewPage() {
         <div className="now-col">
           <p className="eyebrow flex items-center gap-2"><ListChecks className="size-3.5" /> Tasks</p>
           <h2 className="section-title">To do</h2>
-          {tasks.length === 0 ? <p className="now-empty">No open tasks. Add one from any idea's workspace.</p> : (
+          <AddLabTask />
+          {todos.length > 0 && <ul className="now-list">{todos.map(t => <LabTodoRow key={t.id} t={t} />)}</ul>}
+          {tasks.length === 0 ? (todos.length === 0 && <p className="now-empty">No open tasks. Add one above, or from any idea's workspace.</p>) : (
             <ul className="now-list">
               {tasks.slice(0, 12).map(t => (
                 <li key={t.taskId}>

@@ -1295,7 +1295,7 @@ function publicState_(state) {
   return out;
 }
 
-const SITE_ONLY_COLLECTIONS_ = ['marketingRoutes', 'marketTrends', 'forecasts'];
+const SITE_ONLY_COLLECTIONS_ = ['marketingRoutes', 'marketTrends', 'forecasts', 'labTasks'];
 
 function mutateState_(state, m) {
   const now = new Date().toISOString();

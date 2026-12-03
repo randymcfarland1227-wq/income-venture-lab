@@ -294,7 +294,7 @@ export function LabProvider({ children }: { children: ReactNode }) {
 }
 
 /** Site-only collections are simple enough to show before the server answers. */
-const SITE_ONLY = new Set<string>(["marketingRoutes", "marketTrends", "forecasts"]);
+const SITE_ONLY = new Set<string>(["marketingRoutes", "marketTrends", "forecasts", "labTasks"]);
 
 /** Mirror of the Apps Script record change, so the screen updates before the server answers. */
 function applyLocal(state: AppState, m: Mutation): AppState {

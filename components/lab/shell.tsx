@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
   Archive, BarChart3, BriefcaseBusiness, FlaskConical, Gauge, Lightbulb, Loader2, PieChart, Plus,
   Moon, RefreshCw, Search, Shapes, Sun, Megaphone, Telescope, LineChart, PanelLeftClose, PanelLeftOpen,
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sidebar";
 import { relativeTime, type SyncHealth } from "@/lib/domain";
 import { cn } from "@/lib/utils";
+import { PageTasks } from "./lab-tasks";
 import { useLab } from "./store";
 
 export const NAV = [
@@ -58,11 +59,11 @@ export function Shell({ children }: { children: ReactNode }) {
     try { localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); } catch { /* storage blocked */ }
   };
   return (
-    <SidebarProvider open={open} onOpenChange={change}>
+    <SidebarProvider open={open} onOpenChange={change} style={{ "--sidebar-width-icon": "4rem" } as CSSProperties}>
       <LabSidebar />
       <SidebarInset className="min-w-0 bg-background">
         <Header />
-        <main className="lab-main">{children}</main>
+        <main className="lab-main"><PageTasks />{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );
@@ -84,7 +85,7 @@ function LabSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r-0">
-      <SidebarHeader className={cn("pb-4 pt-6", collapsed ? "px-2" : "px-5")}>
+      <SidebarHeader className={cn("pb-4 pt-6", collapsed ? "items-center px-2" : "px-5")}>
         <button type="button" onClick={() => navigate("overview")} className="brand">
           <span className="brand-mark" aria-hidden>IV</span>
           <span className={cn("text-left", collapsed && "hidden")}>
@@ -93,7 +94,7 @@ function LabSidebar() {
           </span>
         </button>
       </SidebarHeader>
-      <SidebarContent className="px-3">
+      <SidebarContent className={collapsed ? "px-2" : "px-3"}>
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">

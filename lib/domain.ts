@@ -110,7 +110,7 @@ type Stamped = { createdAt: string; updatedAt: string; deletedAt: string | null 
 export type LabTask = { id: string; text: string; done: boolean; createdAt: string; doneAt: string | null };
 
 /** Site-only fields shared by ideas and investments. Missing `active` means not active. */
-type Trackable = { active?: boolean; maybeLater?: boolean; tasks?: LabTask[] };
+type Trackable = { active?: boolean; maybeLater?: boolean; tasks?: LabTask[]; group?: string | null };
 type Num = number | null;
 
 export type Idea = Stamped & Trackable & {
@@ -287,6 +287,7 @@ export type AppState = {
   marketingRoutes?: MarketingRouteRecord[];
   marketTrends?: MarketTrend[];
   forecasts?: Forecast[];
+  labTasks?: LabTodo[];
 };
 
 type SiteRecord = { id: string; createdAt?: string; updatedAt?: string; deletedAt?: string | null };
@@ -336,11 +337,20 @@ export type Forecast = SiteRecord & {
   notes?: string;
 };
 
+/** A general to-do from Overview; may point at a site page or one idea/business. Site-only. */
+export type LabTodo = SiteRecord & {
+  text: string;
+  done?: boolean;
+  doneAt?: string | null;
+  linkPage?: string | null;
+  linkIdeaId?: string | null;
+};
+
 /** Collections that the generic record API can create, update and delete. */
 export type Collection =
   | "ideas" | "experiments" | "sprint" | "research" | "competitors" | "assumptions"
   | "barriers" | "milestones" | "expenses" | "findings" | "investments" | "investmentExperiments"
-  | "marketingRoutes" | "marketTrends" | "forecasts";
+  | "marketingRoutes" | "marketTrends" | "forecasts" | "labTasks";
 
 // ---------------------------------------------------------------------------
 // Classification
@@ -486,6 +496,9 @@ export function startupMax(idea: Idea): number | null {
 
 /** Hidden from the main list and counts: parked by hand ("Maybe later") or marked "Avoid for now". */
 export const isAvoided = (idea: Idea) => /^avoid/i.test(String(idea.status ?? ""));
+/** Group names in use (Opportunities, Businesses and Ideas share one list). */
+export const ideaGroups = (ideas: Idea[]) => [...new Set(ideas.map(i => (i.group ?? "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
 export const isSetAside = (idea: Idea) => !!idea.maybeLater || isAvoided(idea);
 
 const STATUS_ORDER = [/^active$/i, /^building$/i, /^research/i, /^consider/i];
