@@ -647,3 +647,37 @@ export function relativeTime(iso: string | null | undefined) {
 }
 
 export const normalizeTitle = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * What kind of money-maker an idea is. Every list groups by this (unless the idea
+ * has its own group) and the card's top stripe uses its color, so a color always
+ * means the same kind of thing.
+ */
+export const IDEA_CATEGORIES = [
+  { name: "Content & Media", color: "#ef815d" },
+  { name: "Digital Products & Software", color: "#4b9bb2" },
+  { name: "Physical Products & Retail", color: "#dda92f" },
+  { name: "Services & Consulting", color: "#8c75bd" },
+  { name: "Real Estate & Rentals", color: "#5aa469" },
+  { name: "Career & Job Income", color: "#7c8a99" },
+  { name: "Ownership & Investing", color: "#2f6fb5" },
+  { name: "Other", color: "#b9b2a6" },
+] as const;
+export type IdeaCategory = (typeof IDEA_CATEGORIES)[number]["name"];
+
+const CATEGORY_RULES: Array<[IdeaCategory, RegExp]> = [
+  ["Career & Job Income", /contract role|career capital|employment|bridge income|primary income/],
+  ["Ownership & Investing", /acqui|buy a small|existing business|portfolio|invest|dividend/],
+  ["Real Estate & Rentals", /rental|airbnb|real.estate|property|rent a room|storage|parking|landlord/],
+  ["Services & Consulting", /service|consult|fractional|coach|cleaning|lawn|detailing|concierge|errand|training|workshop|canva|editing|freelanc|leadership|web dev/],
+  ["Content & Media", /content|youtube|podcast|newsletter|video|ugc|stock photo|photograph|music|loops|affiliate|media|audience|sponsor/],
+  ["Digital Products & Software", /software|saas|\bapp\b|automation|template|spreadsheet|course|digital product|licens|no-code|atlas|technology/],
+  ["Physical Products & Retail", /candle|consumer product|ecommerce|e-commerce|resale|resell|fba|private label|store|vending|mirror|physical product|retail|merch/],
+];
+
+export function ideaCategory(idea: Idea): IdeaCategory {
+  const hay = `${idea.title} ${idea.category ?? ""} ${idea.opportunityType ?? ""}`.toLowerCase();
+  for (const [name, re] of CATEGORY_RULES) if (re.test(hay)) return name;
+  return "Other";
+}
+export const categoryColor = (name: string) => IDEA_CATEGORIES.find(c => c.name === name)?.color ?? null;

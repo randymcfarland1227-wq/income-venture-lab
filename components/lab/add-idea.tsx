@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { HORIZONS, INCOME_STYLES, OPPORTUNITY_TYPES, ideaGroups } from "@/lib/domain";
+import { HORIZONS, INCOME_STYLES, OPPORTUNITY_TYPES, ideaGroups, normalizeTitle } from "@/lib/domain";
 import { useLab } from "./store";
 
 const DESTINATIONS = ["Opportunity", "Active Business", "Idea or Invention"] as const;
@@ -73,9 +73,11 @@ export function AddIdeaDialog() {
     return () => lifecycle.abort();
   }, [create, go]);
 
+  // One idea, one record: point at the existing one instead of making a copy.
+  const existing = draft.title.trim() ? data.ideas.find(i => normalizeTitle(i.title) === normalizeTitle(draft.title)) : undefined;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.title.trim()) return;
+    if (!draft.title.trim() || existing) return;
     setBusy(true);
     const { destination, group, ...idea } = draft;
     const id = await create("ideas", { ...idea, group: group.trim() || null, ventureTrack: TRACK_FOR_DESTINATION[destination] ?? null, category: draft.category.trim() || draft.opportunityType });
@@ -100,6 +102,12 @@ export function AddIdeaDialog() {
             <div className="grid gap-2">
               <Label htmlFor="idea-title">Idea Name</Label>
               <Input id="idea-title" autoFocus value={draft.title} onChange={e => set("title", e.target.value)} placeholder="e.g. Wedding venue" className="h-11" />
+              {existing && (
+                <span className="form-hint dup-hint">
+                  “{existing.title}” already exists, and each idea should live in one place.{" "}
+                  <button type="button" onClick={() => { setOpen(false); go(`idea/${existing.id}`); }}>Open it instead</button>
+                </span>
+              )}
             </div>
             <div className="grid gap-2">
               <Label htmlFor="idea-destination">Where Should This Live?</Label>

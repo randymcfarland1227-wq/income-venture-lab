@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Archive, ArrowDown, Check, ChevronLeft, Clock, FolderInput, FolderMinus, Pencil, Plus, Power, ChevronRight, Undo2, ArrowUp, ArrowUpRight, FlaskConical, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
+import { Archive, ArrowDown, Check, ChevronLeft, Clock, FolderInput, FolderMinus, Merge, Search, Pencil, Plus, Power, ChevronRight, Undo2, ArrowUp, ArrowUpRight, FlaskConical, LayoutGrid, Rows3, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ideaGroups, isAvoided, isInvestmentIdea, isSetAside, monthYear, moneyRange, startupMax, statusRank, timeToMoney, type Idea } from "@/lib/domain";
+import { categoryColor, ideaCategory, normalizeTitle, ideaGroups, isAvoided, isInvestmentIdea, isSetAside, monthYear, moneyRange, startupMax, statusRank, timeToMoney, type Idea } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 import { useLab } from "./store";
 import { ActiveBadge, openTaskCount } from "./tracking";
@@ -65,11 +65,13 @@ function useSetGroup() {
 }
 
 function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number }; onClose: () => void }) {
-  const { update, archive, go, data } = useLab();
+  const { update, archive, go, data, save, route } = useLab();
   const setActive = useSetActive();
   const setGroup = useSetGroup();
   const ref = useRef<HTMLDivElement>(null);
   const [picking, setPicking] = useState(false);
+  const [combining, setCombining] = useState(false);
+  const [q, setQ] = useState("");
   const [newGroup, setNewGroup] = useState("");
   const groups = useMemo(() => ideaGroups(data.ideas), [data.ideas]);
   const { idea } = menu;
@@ -89,7 +91,21 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
     };
   }, [onClose]);
   const left = Math.max(8, Math.min(menu.x, window.innerWidth - 208));
-  const top = Math.max(8, Math.min(menu.y, window.innerHeight - (picking ? 340 : 250)));
+  const top = Math.max(8, Math.min(menu.y, window.innerHeight - (picking || combining ? 380 : 280)));
+  // Ideas to fold this one into: same-category and similar names first.
+  const words = new Set(normalizeTitle(idea.title).split(/\W+/).filter(w => w.length > 3));
+  const targets = data.ideas.filter(i => i.id !== idea.id && (!q.trim() || i.title.toLowerCase().includes(q.trim().toLowerCase())))
+    .map(i => ({ i, score: normalizeTitle(i.title).split(/\W+/).filter(w => words.has(w)).length * 2 + (ideaCategory(i) === ideaCategory(idea) ? 1 : 0) }))
+    .sort((a, b) => b.score - a.score || a.i.title.localeCompare(b.i.title)).map(x => x.i);
+  const combine = async (into: Idea) => {
+    onClose();
+    if (!window.confirm(`Combine “${idea.title}” into “${into.title}”?\n\n“${into.title}” stays. Its empty details are filled from “${idea.title}”, and the tasks, research, assumptions and notes move over. “${idea.title}” is then removed (also from the Sheet).`)) return;
+    const ok = await save({ op: "combine", collection: "ideas", id: idea.id, into: into.id });
+    if (ok) {
+      toast(`Combined into “${into.title}”`);
+      if (route.page === "idea" && route.id === idea.id) go(`idea/${into.id}`);
+    }
+  };
   const pick = (g: string | null) => { onClose(); if ((idea.group ?? null) !== g) void setGroup(idea, g); };
   const setMaybe = async (value: boolean) => {
     onClose();
@@ -102,7 +118,19 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
   return (
     <div ref={ref} role="menu" className="idea-menu" style={{ left, top }} onContextMenu={e => e.preventDefault()}>
       <div className="idea-menu-title">{idea.title}</div>
-      {picking ? (
+      {combining ? (
+        <>
+          <button role="menuitem" type="button" className="menu-back" onClick={() => setCombining(false)}><ChevronLeft className="size-4" /> Combine into…</button>
+          <div className="menu-new"><Search className="size-4" /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Find the one to keep…" aria-label="Find idea" /></div>
+          <div className="menu-scroll">
+            {targets.slice(0, 40).map(t => (
+              <button key={t.id} role="menuitem" type="button" onClick={() => void combine(t)}>
+                <span className="menu-dot" style={{ background: categoryColor(ideaCategory(t)) ?? undefined }} /> {t.title}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : picking ? (
         <>
           <button role="menuitem" type="button" className="menu-back" onClick={() => setPicking(false)}><ChevronLeft className="size-4" /> Move to group</button>
           <div className="menu-scroll">
@@ -122,6 +150,9 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
       <button role="menuitem" type="button" onClick={() => { onClose(); go(`idea/${idea.id}`); }}><ArrowUpRight className="size-4" /> Open</button>
       <button role="menuitem" type="button" onClick={() => setPicking(true)}>
         <FolderInput className="size-4" /> {idea.group ? "Change group…" : "Move to group…"}
+      </button>
+      <button role="menuitem" type="button" onClick={() => setCombining(true)}>
+        <Merge className="size-4" /> Combine into…
       </button>
       <button role="menuitem" type="button" onClick={() => { onClose(); void setActive(idea, !idea.active); }}>
         <Power className="size-4" /> {idea.active ? "Mark not active" : "Mark active"}
@@ -158,7 +189,8 @@ export function IdeaCard({ idea, metrics = DEFAULT_METRICS, onMenu }: { idea: Id
   const summary = (idea.description || idea.personalFitAngle || idea.howItEarns || "").replace(/income-opportunity pipeline/gi, "income plan");
   const kicker = (isInvestmentIdea(idea) ? [idea.category] : [idea.horizon, idea.opportunityType, idea.incomeStyle]).filter(Boolean).join(" · ");
   return (
-    <button type="button" onClick={() => go(`idea/${idea.id}`)} className="idea-card" {...menuHandlers(idea, onMenu)}>
+    <button type="button" onClick={() => go(`idea/${idea.id}`)} className="idea-card" title={ideaCategory(idea)}
+      style={{ "--cat": categoryColor(ideaCategory(idea)) } as React.CSSProperties} {...menuHandlers(idea, onMenu)}>
       <div className="card-title-row">
         <h3 className="idea-card-title">{idea.title}</h3>
         <ActiveBadge active={idea.active} compact onToggle={onMenu ? next => setActive(idea, next) : undefined} />
@@ -303,7 +335,9 @@ export function OpportunityLibrary({
 }) {
   const { go, update } = useLab();
   const [view, setView] = useStored<"cards" | "table">(`lab:view:${storageKey}`, "cards");
-  const [sortKey, setSortKey] = useStored(`lab:sort:${storageKey}`, sorts[0]?.key ?? "");
+  // Name A–Z is always offered and is the default.
+  const allSorts = useMemo<SortDef[]>(() => [{ key: "az", label: "Name A–Z", value: i => i.title.trim().toLowerCase(), dir: 1 }, ...sorts.filter(s => s.key !== "az")], [sorts]);
+  const [sortKey, setSortKey] = useStored(`lab:sort2:${storageKey}`, "az");
   const [values, setValues] = useState<Record<string, FilterValue>>({});
   const [text, setText] = useState("");
   const [menu, setMenu] = useState<{ idea: Idea; x: number; y: number } | null>(null);
@@ -327,10 +361,10 @@ export function OpportunityLibrary({
       }
       return true;
     });
-    const sort = sorts.find(s => s.key === sortKey) ?? sorts[0];
+    const sort = allSorts.find(s => s.key === sortKey) ?? allSorts[0];
     if (sort) {
       list = [...list].sort((a, b) => {
-        const r = statusRank(a) - statusRank(b);
+        const r = sort.key === "az" ? 0 : statusRank(a) - statusRank(b);
         if (r) return r;
         const va = sort.value(a);
         const vb = sort.value(b);
@@ -340,7 +374,7 @@ export function OpportunityLibrary({
       });
     }
     return list;
-  }, [mainIdeas, filters, values, text, sorts, sortKey]);
+  }, [mainIdeas, filters, values, text, allSorts, sortKey]);
 
   const choices = (f: Extract<FilterDef, { kind: "choice" }>) =>
     f.options ?? [...new Set(ideas.map(f.get).filter(Boolean))].sort();
@@ -352,12 +386,23 @@ export function OpportunityLibrary({
     return [...map.entries()];
   }, [visible, groupBy]);
 
-  // Your own groups ("Make money with AI"…): named groups first, the rest after.
+  // Every list is grouped: your own groups ("Make money with AI"…) first, then each
+  // idea's category (Content & Media, Services…), both A–Z with "Other" last.
   const named = useMemo(() => {
-    if (groupBy || !visible.some(i => i.group)) return null;
-    const map = new Map<string, Idea[]>();
-    for (const i of visible) { const g = (i.group ?? "").trim(); if (g) map.set(g, [...(map.get(g) ?? []), i]); }
-    return { groups: [...map.entries()].sort(([a], [b]) => a.localeCompare(b)), rest: visible.filter(i => !(i.group ?? "").trim()) };
+    if (groupBy) return null;
+    const own = new Map<string, Idea[]>();
+    const cats = new Map<string, Idea[]>();
+    for (const i of visible) {
+      const g = (i.group ?? "").trim();
+      const map = g ? own : cats;
+      const key = g || ideaCategory(i);
+      map.set(key, [...(map.get(key) ?? []), i]);
+    }
+    const az = ([a]: [string, Idea[]], [b]: [string, Idea[]]) => (a === "Other" ? 1 : b === "Other" ? -1 : a.localeCompare(b));
+    return [
+      ...[...own.entries()].sort(az).map(([name, list]) => ({ name, list, custom: true })),
+      ...[...cats.entries()].sort(az).map(([name, list]) => ({ name, list, custom: false })),
+    ];
   }, [visible, groupBy]);
   const [collapsed, setCollapsed] = useStored<string[]>("lab:groups-collapsed", []);
   const toggleGroup = (g: string) => setCollapsed(collapsed.includes(g) ? collapsed.filter(x => x !== g) : [...collapsed, g]);
@@ -399,9 +444,9 @@ export function OpportunityLibrary({
               {active.length > 0 && <Button variant="ghost" size="sm" className="mt-3" onClick={() => setValues({})}><X /> Clear filters</Button>}
             </PopoverContent>
           </Popover>
-          {sorts.length > 1 && (
+          {allSorts.length > 1 && (
             <select value={sortKey} onChange={e => setSortKey(e.target.value)} className="toolbar-select" aria-label="Sort">
-              {sorts.map(s => <option key={s.key} value={s.key}>Sort: {s.label}</option>)}
+              {allSorts.map(s => <option key={s.key} value={s.key}>Sort: {s.label}</option>)}
             </select>
           )}
           {toolbarExtra}
@@ -432,15 +477,10 @@ export function OpportunityLibrary({
         <Empty title={emptyTitle} text={active.length || text ? "No opportunities match these filters." : emptyText} />
       ) : named ? (
         <div className="idea-groups">
-          {named.groups.map(([name, list]) => (
-            <GroupSection key={name} name={name} ideas={list} open={!collapsed.includes(name)} onToggle={() => toggleGroup(name)}>{content(list)}</GroupSection>
+          {named.map(g => (
+            <GroupSection key={(g.custom ? "g:" : "c:") + g.name} name={g.name} ideas={g.list} custom={g.custom}
+              open={!collapsed.includes(g.name)} onToggle={() => toggleGroup(g.name)}>{content(g.list)}</GroupSection>
           ))}
-          {named.rest.length > 0 && (
-            <section>
-              <h3 className="ig-head ig-rest">Not in a group <span className="ig-count">{named.rest.length}</span></h3>
-              {content(named.rest)}
-            </section>
-          )}
         </div>
       ) : view === "table" ? (
         <IdeaTable ideas={visible} columns={columns} onMenu={openMenu} />
@@ -477,7 +517,7 @@ export function OpportunityLibrary({
 }
 
 /** One of your groups: collapsible header with count, combined earning range and rename. */
-function GroupSection({ name, ideas, open, onToggle, children }: { name: string; ideas: Idea[]; open: boolean; onToggle: () => void; children: ReactNode }) {
+function GroupSection({ name, ideas, custom, open, onToggle, children }: { name: string; ideas: Idea[]; custom: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
   const { data, update } = useLab();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
@@ -485,6 +525,8 @@ function GroupSection({ name, ideas, open, onToggle, children }: { name: string;
   const highs = ideas.map(i => i.monthlyHigh ?? i.monthlyLow).filter((x): x is number => x !== null);
   const earn = lows.length || highs.length ? moneyRange(lows.reduce((a, b) => a + b, 0), highs.reduce((a, b) => a + b, 0), true) : null;
   const activeCount = ideas.filter(i => i.active).length;
+  // A category's own color; your groups take the color of most of their ideas.
+  const color = categoryColor(custom ? mostCommon(ideas.map(ideaCategory)) : name);
   const rename = () => {
     setEditing(false);
     const next = draft.trim();
@@ -494,8 +536,9 @@ function GroupSection({ name, ideas, open, onToggle, children }: { name: string;
     toast(`Renamed “${name}” to “${next}”`);
   };
   return (
-    <section className={cn("idea-group", !open && "closed")}>
+    <section className={cn("idea-group", !open && "closed", custom && "custom")} style={{ "--cat": color } as React.CSSProperties}>
       <div className="ig-head">
+        <span className="ig-swatch" aria-hidden />
         <button type="button" className="ig-toggle" onClick={onToggle} aria-expanded={open}>
           <ChevronRight className="size-4 ig-chevron" />
           {!editing && <span className="ig-name">{name}</span>}
@@ -504,7 +547,7 @@ function GroupSection({ name, ideas, open, onToggle, children }: { name: string;
           <form onSubmit={e => { e.preventDefault(); rename(); }} className="ig-rename">
             <input autoFocus value={draft} onChange={e => setDraft(e.target.value)} onBlur={rename} onKeyDown={e => { if (e.key === "Escape") { setDraft(name); setEditing(false); } }} aria-label="Group name" />
           </form>
-        ) : (
+        ) : custom && (
           <button type="button" className="ig-edit" title="Rename group" aria-label={`Rename ${name}`} onClick={() => { setDraft(name); setEditing(true); }}><Pencil className="size-3" /></button>
         )}
         <span className="ig-count">{ideas.length}</span>
@@ -515,3 +558,9 @@ function GroupSection({ name, ideas, open, onToggle, children }: { name: string;
     </section>
   );
 }
+
+const mostCommon = (xs: string[]) => {
+  const n = new Map<string, number>();
+  for (const x of xs) n.set(x, (n.get(x) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Other";
+};

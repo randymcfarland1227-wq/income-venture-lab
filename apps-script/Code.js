@@ -1158,6 +1158,8 @@ function apiBridgeWrite_(action, payload) {
     const tSave = Date.now() - t1;
     const t2 = Date.now();
     syncMutationToSheets_(state, payload.mutation || {}, result.id);
+    // A combined idea's own Sheet rows are marked deleted so the copy never comes back.
+    if ((payload.mutation || {}).op === 'combine') syncMutationToSheets_(state, { collection: 'ideas', op: 'delete' }, payload.mutation.id);
     return { id: result.id, state: publicState_(state), timing: { load: tLoad, save: tSave, sheets: Date.now() - t2, total: Date.now() - t0 } };
   }
   if (action === 'sync') {
@@ -1311,6 +1313,7 @@ function mutateState_(state, m) {
     return { id: m.key };
   }
   if (m.op === 'resolveConflict') return { id: m.id };
+  if (m.op === 'combine') return combineIdeas_(state, m.id, m.into, now);
   let list = state[m.collection];
   // Site-only collections (Marketing hubs, Market Research, Forecasts) start empty and never reach Sheets.
   if (!Array.isArray(list) && SITE_ONLY_COLLECTIONS_.indexOf(m.collection) >= 0) list = state[m.collection] = [];
@@ -1329,6 +1332,52 @@ function mutateState_(state, m) {
   else if (m.op === 'restore') Object.assign(record, { deletedAt: null, updatedAt: now });
   else throw new Error('Unknown operation: ' + m.op);
   return { id: record.id };
+}
+
+/**
+ * Fold one idea into another so it exists once: empty fields are filled from the
+ * copy, tasks/lists are joined, every linked row (research, assumptions, barriers…)
+ * moves over unless the kept idea already has the same row, and the copy is deleted.
+ */
+function combineIdeas_(state, fromId, intoId, now) {
+  const ideas = state.ideas || [];
+  const from = ideas.find(function(x) { return x.id === fromId && !x.deletedAt; });
+  const into = ideas.find(function(x) { return x.id === intoId && !x.deletedAt; });
+  if (!from || !into || from === into) throw new Error('Pick two different ideas to combine.');
+  const empty = function(v) { return v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length); };
+  Object.keys(from).forEach(function(k) {
+    if (PROTECTED_STATE_FIELDS.indexOf(k) >= 0 || k === 'title' || k === 'mergedInto') return;
+    if (empty(into[k]) && !empty(from[k])) into[k] = from[k];
+  });
+  ['tasks', 'taskLists'].forEach(function(k) {
+    if (!Array.isArray(from[k]) || !Array.isArray(into[k]) || from[k] === into[k]) return;
+    const have = {}; into[k].forEach(function(t) { have[t.id] = true; });
+    into[k] = into[k].concat(from[k].filter(function(t) { return !have[t.id]; }));
+  });
+  if (from.horizon && into.horizon && from.horizon !== into.horizon) into.horizon = 'Both';
+  into.active = !!(into.active || from.active);
+  into.updatedAt = now;
+  const textOf = function(r) { return String(r.name || r.assumption || r.barrier || r.title || r.text || r.summary || r.competitor || r.note || '').trim().toLowerCase(); };
+  ['experiments','research','competitors','assumptions','barriers','milestones','expenses','findings'].forEach(function(c) {
+    const rows = state[c] || [];
+    const seen = {};
+    rows.forEach(function(r) { if (r.ideaId === intoId && !r.deletedAt) seen[textOf(r)] = true; });
+    rows.forEach(function(r) {
+      if (r.ideaId !== fromId) return;
+      const t = textOf(r);
+      if (t && seen[t]) { r.deletedAt = r.deletedAt || now; }
+      else { r.ideaId = intoId; seen[t] = true; }
+      r.updatedAt = now;
+    });
+  });
+  const fin = state.financials || [];
+  if (fin.some(function(f) { return f.ideaId === intoId; })) state.financials = fin.filter(function(f) { return f.ideaId !== fromId; });
+  else fin.forEach(function(f) { if (f.ideaId === fromId) f.ideaId = intoId; });
+  (state.labTasks || []).forEach(function(t) { if (t.linkIdeaId === fromId) t.linkIdeaId = intoId; });
+  (state.history || []).forEach(function(h) { if (h.ideaId === fromId) h.ideaId = intoId; });
+  from.deletedAt = now; from.updatedAt = now; from.mergedInto = intoId;
+  addHistory_(state, intoId, 'ideas', intoId, 'updated', 'Combined “' + from.title + '” into this idea');
+  return { id: intoId };
 }
 
 function cleanStateInput_(data) {

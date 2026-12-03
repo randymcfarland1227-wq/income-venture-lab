@@ -37,6 +37,7 @@ export type Mutation =
   | { op: "create"; collection: Collection; data: Record<string, unknown> }
   | { op: "update"; collection: Collection; id: string; data: Record<string, unknown> }
   | { op: "delete" | "restore"; collection: Collection; id: string }
+  | { op: "combine"; collection: "ideas"; id: string; into: string }
   | { op: "saveFinancials"; ideaId: string; model: Partial<FinancialModel> }
   | { op: "setGuardrail"; key: string; value: string | number | null }
   | { op: "resolveConflict"; id: string; choice: "site" | "sheet" };
