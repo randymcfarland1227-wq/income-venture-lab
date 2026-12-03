@@ -671,8 +671,8 @@ const CATEGORY_RULES: Array<[IdeaCategory, RegExp]> = [
   ["Real Estate & Rentals", /rental|airbnb|real.estate|property|rent a room|storage|parking|landlord/],
   ["Services & Consulting", /service|consult|fractional|coach|cleaning|lawn|detailing|concierge|errand|training|workshop|canva|editing|freelanc|leadership|web dev/],
   ["Content & Media", /content|youtube|podcast|newsletter|video|ugc|stock photo|photograph|music|loops|affiliate|media|audience|sponsor/],
-  ["Digital Products & Software", /software|saas|\bapp\b|automation|template|spreadsheet|course|digital product|licens|no-code|atlas|technology/],
   ["Physical Products & Retail", /candle|consumer product|ecommerce|e-commerce|resale|resell|fba|private label|store|vending|mirror|physical product|retail|merch/],
+  ["Digital Products & Software", /software|saas|\bapp\b|automation|template|spreadsheet|course|digital product|licens|no-code|atlas|technology/],
 ];
 
 export function ideaCategory(idea: Idea): IdeaCategory {
