@@ -1037,3 +1037,12 @@ button.link-chip:hover { background: #d9e7e1; }
 .menu-dot { display: inline-block; width: .55rem; height: .55rem; flex: none; border-radius: 999px; background: #b9b2a6; }
 .dup-hint { color: #b4532a; }
 .dup-hint button { font-weight: 600; text-decoration: underline; }
+
+/* Dark mode: text boxes must never stay white. `.dark :where(...)` above has
+   only one class of weight, so `.ws-card .detail-field` (light) beat it. */
+.dark .detail-field, .dark .ws-card .detail-field { background: #192926; color: var(--foreground); box-shadow: inset 0 0 0 1px rgba(140,200,187,.12); }
+.dark .detail-field .editable-value:hover { background: #20332f; }
+.dark :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, select) { color: var(--foreground); }
+.dark :is(input, textarea)::placeholder { color: #7f9690; opacity: 1; }
+.dark .editable-placeholder { color: #8aa29c; }
+.dark .view-toggle button[aria-pressed=true] { color: var(--primary-foreground); }
