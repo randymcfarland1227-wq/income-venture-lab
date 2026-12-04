@@ -104,7 +104,7 @@ export function ForecastsPage() {
 
   return (
     <div className="page-theme page-theme-businesses">
-      <PageHeader eyebrow="Businesses · Across every idea" title="Forecasts"
+      <PageHeader eyebrow="Ventures · Across every idea" title="Forecasts"
         description="Pick any active business, business or brand idea, product, or opportunity and see what it could earn: monthly profit, break-even, and return on what you put in."
         actions={<Button className="rounded-full" variant="outline" onClick={() => { setSelectedId(null); setIdeaId(""); setName(""); setInputs(BLANK); }}><Plus /> New forecast</Button>} />
 

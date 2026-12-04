@@ -54,7 +54,7 @@ export function MarketResearchPage() {
 
   return (
     <div className="page-theme page-theme-businesses">
-      <PageHeader eyebrow="Businesses · Across every idea" title="Market Research"
+      <PageHeader eyebrow="Ventures · Across every idea" title="Market Research"
         description="Growing and emerging markets and the trends moving them, tied to the ideas that could ride them. This narrows down where to put your effort."
         actions={<Button className="rounded-full" onClick={dialog.openNew}><Plus /> Add market or trend</Button>} />
 

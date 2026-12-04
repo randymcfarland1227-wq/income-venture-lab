@@ -1053,3 +1053,15 @@ button.link-chip:hover { background: #d9e7e1; }
 /* Notes / Path to achieve: Life Hub % ring switch */
 .vl-notes .vl-ring-toggle { display: inline-flex; align-items: center; gap: .45rem; font-size: .8rem; padding: .35rem .6rem; border-radius: 999px; border: 1px solid var(--border); cursor: pointer; white-space: nowrap; }
 .vl-notes .vl-ring-toggle input { accent-color: var(--primary); width: 1rem; height: 1rem; }
+
+/* Collapsed sidebar: icon with its short name underneath (Life Hub rail style). */
+.nav-rail { display: flex; width: 100%; flex-direction: column; align-items: center; gap: .3rem; padding: .35rem 0 .45rem; border-radius: .8rem; color: inherit; }
+.nav-rail-dot { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; background: rgba(255,255,255,.55); box-shadow: 0 1px 2px rgba(24,45,41,.06); transition: background .15s, color .15s; }
+.nav-rail-label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .68rem; font-weight: 600; letter-spacing: .01em; opacity: .78; }
+.nav-rail:hover .nav-rail-dot { background: #fff; }
+.nav-rail.is-active .nav-rail-dot { background: #182d29; color: #fff; }
+.nav-rail.is-active .nav-rail-label { opacity: 1; }
+.nav-rail:focus-visible { outline: 2px solid #ef815d; outline-offset: 2px; }
+.dark .nav-rail-dot { background: rgba(255,255,255,.07); box-shadow: none; }
+.dark .nav-rail:hover .nav-rail-dot { background: rgba(255,255,255,.14); }
+.dark .nav-rail.is-active .nav-rail-dot { background: #fff; color: #0d1513; }

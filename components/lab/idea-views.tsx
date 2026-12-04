@@ -110,7 +110,7 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
   const setMaybe = async (value: boolean) => {
     onClose();
     if (await update("ideas", idea.id, { maybeLater: value })) {
-      toast(value ? `Moved “${idea.title}” to Maybe later` : `Moved “${idea.title}” back`, {
+      toast(value ? `Moved “${idea.title}” to Dormant` : `Moved “${idea.title}” back`, {
         action: { label: "Undo", onClick: () => void update("ideas", idea.id, { maybeLater: !value }) },
       });
     }
@@ -158,7 +158,7 @@ function IdeaMenu({ menu, onClose }: { menu: { idea: Idea; x: number; y: number 
         <Power className="size-4" /> {idea.active ? "Mark not active" : "Mark active"}
       </button>
       <button role="menuitem" type="button" onClick={() => void setMaybe(!idea.maybeLater)}>
-        {idea.maybeLater ? <Undo2 className="size-4" /> : <Clock className="size-4" />} {idea.maybeLater ? "Move back to list" : "Maybe later"}
+        {idea.maybeLater ? <Undo2 className="size-4" /> : <Clock className="size-4" />} {idea.maybeLater ? "Wake up (move back)" : "Mark dormant"}
       </button>
       <button role="menuitem" type="button" className="danger" onClick={() => { onClose(); void archive("ideas", idea.id, idea.title); }}>
         <Archive className="size-4" /> Delete
@@ -320,7 +320,7 @@ function useStored<T>(key: string, initial: T) {
 }
 
 export function OpportunityLibrary({
-  ideas, filters, sorts, columns, metrics, storageKey, emptyTitle = "Nothing here yet", emptyText, toolbarExtra, groupBy,
+  ideas, filters, sorts, columns, metrics, storageKey, emptyTitle = "Nothing here yet", emptyText, toolbarExtra, groupBy, groupOrder, showDormant = false,
 }: {
   ideas: Idea[];
   filters: FilterDef[];
@@ -332,6 +332,10 @@ export function OpportunityLibrary({
   emptyText: string;
   toolbarExtra?: ReactNode;
   groupBy?: (idea: Idea) => string;
+  /** The list is the dormant shelf itself: show set-aside ideas as the main list, no fold. */
+  showDormant?: boolean;
+  /** Fixed order for groupBy sections (others follow). */
+  groupOrder?: string[];
 }) {
   const { go, update } = useLab();
   const [view, setView] = useStored<"cards" | "table">(`lab:view:${storageKey}`, "cards");
@@ -342,8 +346,8 @@ export function OpportunityLibrary({
   const [text, setText] = useState("");
   const [menu, setMenu] = useState<{ idea: Idea; x: number; y: number } | null>(null);
   const openMenu: MenuOpen = (idea, x, y) => setMenu({ idea, x, y });
-  const maybe = useMemo(() => ideas.filter(isSetAside), [ideas]);
-  const mainIdeas = useMemo(() => ideas.filter(i => !isSetAside(i)), [ideas]);
+  const maybe = useMemo(() => showDormant ? [] : ideas.filter(isSetAside), [ideas, showDormant]);
+  const mainIdeas = useMemo(() => showDormant ? ideas : ideas.filter(i => !isSetAside(i)), [ideas, showDormant]);
 
   const active = Object.entries(values).filter(([, v]) => v !== null && v !== "" && v !== false);
 
@@ -383,8 +387,9 @@ export function OpportunityLibrary({
     if (!groupBy) return null;
     const map = new Map<string, Idea[]>();
     for (const i of visible) map.set(groupBy(i), [...(map.get(groupBy(i)) ?? []), i]);
-    return [...map.entries()];
-  }, [visible, groupBy]);
+    const rank = (k: string) => { const n = groupOrder?.indexOf(k) ?? -1; return n < 0 ? 99 : n; };
+    return [...map.entries()].sort((x, y) => rank(x[0]) - rank(y[0]));
+  }, [visible, groupBy, groupOrder]);
 
   // Every list is grouped: your own groups ("Make money with AI"…) first, then each
   // idea's category (Content & Media, Services…), both A–Z with "Other" last.
@@ -498,7 +503,7 @@ export function OpportunityLibrary({
       )}
       {maybe.length > 0 && (
         <details className="maybe-later">
-          <summary><ChevronRight className="size-4 maybe-chevron" /> Maybe later <span>{maybe.length}</span></summary>
+          <summary><ChevronRight className="size-4 maybe-chevron" /> Dormant <span>{maybe.length}</span></summary>
           <ul>
             {maybe.map(i => (
               <li key={i.id} {...menuHandlers(i, openMenu)}>

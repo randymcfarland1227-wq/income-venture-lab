@@ -66,7 +66,7 @@ function Router() {
     case "short-term": return route.sub ? <ShortTermPage tab={route.sub} /> : <OpportunitiesPage tab="near-term" />;
     case "long-term": return route.sub ? <LongTermPage tab={route.sub} /> : <OpportunitiesPage tab="long-term" />;
     case "passive": return <OpportunitiesPage tab="passive" />;
-    case "ventures": return <BusinessesPage tab={route.sub === "vault" ? "ideas" : route.sub === "pipeline" ? "ideas" : "active"} />;
+    case "ventures": return <BusinessesPage tab={route.sub === "vault" || route.sub === "pipeline" ? "incipient" : "active"} />;
     case "investing": return <InvestingPage tab={route.sub} />;
     case "experiments": return <ExperimentsPage />;
     case "financials": return <FinancialsPage />;

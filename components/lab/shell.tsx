@@ -18,16 +18,16 @@ import { PageTasks } from "./lab-tasks";
 import { useLab } from "./store";
 
 export const NAV = [
-  { path: "overview", label: "Overview", icon: Gauge },
-  { path: "opportunities", label: "Opportunities", icon: Shapes },
-  { path: "businesses", label: "Businesses", icon: BriefcaseBusiness },
-  { path: "marketing", label: "Marketing", icon: Megaphone, sub: true },
-  { path: "market-research", label: "Market Research", icon: Telescope, sub: true },
-  { path: "forecasts", label: "Forecasts", icon: LineChart, sub: true },
-  { path: "ideas", label: "Ideas & Inventions", icon: Lightbulb },
-  { path: "investing", label: "Investing & Assets", icon: PieChart },
-  { path: "experiments", label: "Research & Experiments", icon: FlaskConical },
-  { path: "financials", label: "Income & Financials", icon: BarChart3 },
+  { path: "overview", label: "Overview", short: "Overview", icon: Gauge },
+  { path: "opportunities", label: "Opportunities", short: "Opps", icon: Shapes },
+  { path: "businesses", label: "Ventures", short: "Ventures", icon: BriefcaseBusiness },
+  { path: "marketing", label: "Marketing", short: "Market", icon: Megaphone, sub: true },
+  { path: "market-research", label: "Market Research", short: "Research", icon: Telescope, sub: true },
+  { path: "forecasts", label: "Forecasts", short: "Forecast", icon: LineChart, sub: true },
+  { path: "ideas", label: "Ideas & Inventions", short: "Ideas", icon: Lightbulb },
+  { path: "investing", label: "Investing & Assets", short: "Invest", icon: PieChart },
+  { path: "experiments", label: "Research & Experiments", short: "Tests", icon: FlaskConical },
+  { path: "financials", label: "Income & Financials", short: "Income", icon: BarChart3 },
 ] as const;
 
 export const HEALTH_LABEL: Record<SyncHealth, string> = {
@@ -59,7 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
     try { localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0"); } catch { /* storage blocked */ }
   };
   return (
-    <SidebarProvider open={open} onOpenChange={change} style={{ "--sidebar-width-icon": "4rem" } as CSSProperties}>
+    <SidebarProvider open={open} onOpenChange={change} style={{ "--sidebar-width-icon": "4.75rem" } as CSSProperties}>
       <LabSidebar />
       <SidebarInset className="min-w-0 bg-background">
         <Header />
@@ -98,12 +98,17 @@ function LabSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {NAV.map(({ path, label, icon: Icon, ...rest }) => (
+              {NAV.map(({ path, label, short, icon: Icon, ...rest }) => (
                 <SidebarMenuItem key={path} className={"sub" in rest && !collapsed ? "nav-sub" : undefined}>
-                  <SidebarMenuButton isActive={active === path} onClick={() => navigate(path)} className="nav-button" tooltip={label}>
+                  {collapsed ? (
+                    <button type="button" className={cn("nav-rail", active === path && "is-active")} onClick={() => navigate(path)} title={label} aria-current={active === path ? "page" : undefined}>
+                      <span className="nav-rail-dot"><Icon className="size-4" /></span>
+                      <span className="nav-rail-label">{short}</span>
+                    </button>
+                  ) : <SidebarMenuButton isActive={active === path} onClick={() => navigate(path)} className="nav-button" tooltip={label}>
                     <Icon className="size-4" />
                     <span>{label}</span>
-                  </SidebarMenuButton>
+                  </SidebarMenuButton>}
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>

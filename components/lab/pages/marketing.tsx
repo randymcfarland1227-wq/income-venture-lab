@@ -125,7 +125,7 @@ export function MarketingPage() {
 
   return (
     <div className="page-theme page-theme-businesses">
-      <PageHeader eyebrow="Businesses · Across every idea" title="Marketing"
+      <PageHeader eyebrow="Ventures · Across every idea" title="Marketing"
         description="Every way to get in front of buyers: what it costs, what it tends to return, and which of your businesses it fits. Each idea's own Marketing tab stays where it is."
         actions={<Button className="rounded-full" onClick={addDialog.openNew}><Plus /> Add route</Button>} />
 

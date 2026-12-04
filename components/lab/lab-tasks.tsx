@@ -10,7 +10,7 @@ import { useLab } from "./store";
 const linkPages = (): Array<{ path: string; label: string }> => NAV.map(n => ({ path: n.path, label: n.label }));
 
 const ideaSection = (i: Idea) =>
-  i.ventureTrack === "Venture Studio" ? "Businesses" : i.ventureTrack === "Idea Vault" ? "Ideas & Inventions" : isInvestmentIdea(i) ? "Investments" : "Opportunities";
+  i.ventureTrack === "Venture Studio" ? "Ventures" : i.ventureTrack === "Idea Vault" ? "Ideas & Inventions" : isInvestmentIdea(i) ? "Investments" : "Opportunities";
 
 /** Open general to-dos (site-only `labTasks`), oldest first. */
 export function useLabTodos() {
@@ -42,7 +42,7 @@ export function LinkPicker({ value, onChange, className }: { value: string; onCh
   const sections = useMemo(() => {
     const map = new Map<string, Idea[]>();
     for (const i of [...data.ideas].sort((a, b) => a.title.localeCompare(b.title))) map.set(ideaSection(i), [...(map.get(ideaSection(i)) ?? []), i]);
-    return ["Businesses", "Opportunities", "Ideas & Inventions", "Investments"].filter(s => map.has(s)).map(s => [s, map.get(s)!] as const);
+    return ["Ventures", "Opportunities", "Ideas & Inventions", "Investments"].filter(s => map.has(s)).map(s => [s, map.get(s)!] as const);
   }, [data.ideas]);
   return (
     <select value={value} onChange={e => onChange(e.target.value)} className={className ?? "todo-link-select"} aria-label="Link to">
