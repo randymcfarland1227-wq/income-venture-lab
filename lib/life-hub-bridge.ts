@@ -37,6 +37,8 @@ export type LifeHubTask = {
   originUrl?: string;
   completedAt?: string;
   tag?: string;
+  /** Life Hub keeps it on this shelf, off the open count ('reminder' = an Overview reminder) */
+  shelf?: string;
 };
 
 export type LifeHubSnapshot = {
@@ -151,6 +153,8 @@ export function buildIncomeSnapshot(state: AppState): LifeHubSnapshot {
       if (Number.isFinite(at) && at >= cutoff) tasks.push({ id, title: t.text, detail, status: "done", completedAt: t.doneAt ?? undefined, originUrl: url, tag: "To do" });
       continue;
     }
+    // A reminder isn't a task: Life Hub lists it on a Reminders shelf, off the count.
+    if (t.reminder) { tasks.push({ id, title: t.text, detail, status: "open", originUrl: url, tag: "Reminder", shelf: "reminder" }); continue; }
     const starred = Boolean(stars[id]);
     tasks.push({ id, title: t.text, detail, status: "open", starred, originUrl: url, tag: "To do" });
     if (starred) featured.push({ id, title: t.text, detail, meta: "To do", originUrl: url, completable: true, tag: "To do" });
@@ -173,7 +177,7 @@ export function buildIncomeSnapshot(state: AppState): LifeHubSnapshot {
     shelves: [{ id: "pursuits", label: "Active pursuits", items: pursuits }],
     metrics: {
       // Open tasks on active items + Overview to-dos (Life Hub shows this as its to-do count)
-      activeTasks: tasks.filter(t => t.status === "open").length,
+      activeTasks: tasks.filter(t => t.status === "open" && !t.shelf).length,
       active: active.length,
       // Investments are left out of "not active" on purpose
       inactive: items.filter(i => !i.active && i.collection === "ideas").length,

@@ -344,6 +344,8 @@ export type LabTodo = SiteRecord & {
   doneAt?: string | null;
   linkPage?: string | null;
   linkIdeaId?: string | null;
+  /** Just a reminder, not a task: listed apart and left out of task counts (here and on Life Hub). */
+  reminder?: boolean;
 };
 
 /** Collections that the generic record API can create, update and delete. */

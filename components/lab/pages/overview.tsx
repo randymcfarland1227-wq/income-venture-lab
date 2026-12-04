@@ -85,7 +85,11 @@ export function OverviewPage() {
           <p className="eyebrow flex items-center gap-2"><ListChecks className="size-3.5" /> Tasks</p>
           <h2 className="section-title">To do</h2>
           <AddLabTask />
-          {todos.length > 0 && <ul className="now-list">{todos.map(t => <LabTodoRow key={t.id} t={t} />)}</ul>}
+          {todos.some(t => !t.reminder) && <ul className="now-list">{todos.filter(t => !t.reminder).map(t => <LabTodoRow key={t.id} t={t} />)}</ul>}
+          {todos.some(t => t.reminder) && <>
+            <p className="todo-sub">Reminders <b>{todos.filter(t => t.reminder).length}</b> <span>not counted as tasks</span></p>
+            <ul className="now-list is-reminders">{todos.filter(t => t.reminder).map(t => <LabTodoRow key={t.id} t={t} />)}</ul>
+          </>}
           {tasks.length === 0 ? (todos.length === 0 && <p className="now-empty">No open tasks. Add one above, or from any idea's workspace.</p>) : (
             <ul className="now-list">
               {tasks.slice(0, 12).map(t => (

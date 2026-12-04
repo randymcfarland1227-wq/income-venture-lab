@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Link2, Plus, X } from "lucide-react";
+import { Bell, BellOff, Check, Link2, Plus, X } from "lucide-react";
 import { isInvestmentIdea, type Idea, type LabTodo } from "@/lib/domain";
 import { NAV } from "./shell";
 import { useLab } from "./store";
@@ -89,10 +89,16 @@ export function LabTodoRow({ t, hideLink }: { t: LabTodo; hideLink?: boolean }) 
     <li className="todo-row">
       <button type="button" className="now-check" disabled={pending} aria-label={`Mark “${t.text}” done`}
         onClick={() => void update("labTasks", t.id, { done: true, doneAt: new Date().toISOString() })}><Check className="size-3" /></button>
-      <span className="todo-text">{t.text}</span>
+      <span className="todo-text">{t.reminder && <Bell className="todo-bell size-3" aria-label="Reminder" />}{t.text}</span>
       {link && !hideLink && (
         <button type="button" className="todo-chip" onClick={() => go(link.path)} title={`Go to ${link.label}`}><Link2 className="size-3" /> {link.label}</button>
       )}
+      <button type="button" className="todo-kind" disabled={pending}
+        title={t.reminder ? "Make it a task (counts as a task again)" : "Just a reminder: not counted as a task"}
+        aria-label={t.reminder ? `Make “${t.text}” a task` : `Mark “${t.text}” as a reminder`}
+        onClick={() => void update("labTasks", t.id, { reminder: !t.reminder })}>
+        {t.reminder ? <BellOff className="size-3" /> : <Bell className="size-3" />}
+      </button>
       <button type="button" className="todo-del" disabled={pending} aria-label={`Delete “${t.text}”`} onClick={() => void archive("labTasks", t.id, t.text)}><X className="size-3" /></button>
     </li>
   );
