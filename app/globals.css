@@ -1065,3 +1065,15 @@ button.link-chip:hover { background: #d9e7e1; }
 .dark .nav-rail-dot { background: rgba(255,255,255,.07); box-shadow: none; }
 .dark .nav-rail:hover .nav-rail-dot { background: rgba(255,255,255,.14); }
 .dark .nav-rail.is-active .nav-rail-dot { background: #fff; color: #0d1513; }
+
+/* Overview to-dos: reminder switch + Reminders sub-list (2026-12-04) */
+.todo-kind { flex: none; display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 999px; color: var(--muted-foreground); opacity: .55; }
+.todo-row:hover .todo-kind, .todo-kind:focus-visible { opacity: 1; }
+.todo-kind:hover { background: #fdf0d5; color: #9a6400; }
+.todo-bell { display: inline-block; margin-right: .3rem; vertical-align: -1px; color: #b07800; }
+.todo-sub { margin: .7rem 0 .2rem; font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #9a6400; }
+.todo-sub b { margin-left: .2rem; }
+.todo-sub span { margin-left: .35rem; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted-foreground); }
+.now-list.is-reminders .todo-text { color: var(--muted-foreground); }
+.dark .todo-kind:hover { background: #3a2c10; color: #f0c060; }
+.dark .todo-bell, .dark .todo-sub { color: #f0c060; }
